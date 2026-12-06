@@ -6,13 +6,13 @@ import (
 
 	"gorm.io/gorm"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/payload"
+	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
 )
 
 type IPictureRepository interface {
 	// FindGallery returns the pictures flagged for the public gallery, newest
 	// first, with their tags.
-	FindGallery(ctx context.Context, limit, offset int) ([]payload.PictureResponse, int64, error)
+	FindGallery(ctx context.Context, limit, offset int) ([]common.PictureResponse, int64, error)
 }
 
 type PictureRepository struct {
@@ -38,7 +38,7 @@ type pictureRow struct {
 	CreatedAt        time.Time
 }
 
-func (r *PictureRepository) FindGallery(ctx context.Context, limit, offset int) ([]payload.PictureResponse, int64, error) {
+func (r *PictureRepository) FindGallery(ctx context.Context, limit, offset int) ([]common.PictureResponse, int64, error) {
 	query := r.db.WithContext(ctx).
 		Table("pictures").
 		Where("show_in_gallery = TRUE")
@@ -59,9 +59,9 @@ func (r *PictureRepository) FindGallery(ctx context.Context, limit, offset int) 
 		return nil, 0, err
 	}
 
-	items := make([]payload.PictureResponse, 0, len(rows))
+	items := make([]common.PictureResponse, 0, len(rows))
 	for _, row := range rows {
-		item := payload.PictureResponse{
+		item := common.PictureResponse{
 			ID:               row.ID,
 			Filename:         row.Filename,
 			OriginalFilename: row.OriginalFilename,
@@ -69,7 +69,7 @@ func (r *PictureRepository) FindGallery(ctx context.Context, limit, offset int) 
 			Size:             row.Size,
 			URL:              row.URL,
 			ShowInGallery:    row.ShowInGallery,
-			Tags:             []payload.TagResponse{},
+			Tags:             []common.TagResponse{},
 			CreatedAt:        row.CreatedAt.UTC().Format(time.RFC3339),
 		}
 		if row.ThumbnailURL != nil {
@@ -100,7 +100,7 @@ func (r *PictureRepository) FindGallery(ctx context.Context, limit, offset int) 
 	return items, total, nil
 }
 
-func (r *PictureRepository) findTagsByPictureIDs(ctx context.Context, pictureIDs []int64) (map[int64][]payload.TagResponse, error) {
+func (r *PictureRepository) findTagsByPictureIDs(ctx context.Context, pictureIDs []int64) (map[int64][]common.TagResponse, error) {
 	type tagRow struct {
 		PictureID int64
 		ID        int64
@@ -120,9 +120,9 @@ func (r *PictureRepository) findTagsByPictureIDs(ctx context.Context, pictureIDs
 		return nil, err
 	}
 
-	result := make(map[int64][]payload.TagResponse, len(pictureIDs))
+	result := make(map[int64][]common.TagResponse, len(pictureIDs))
 	for _, row := range rows {
-		result[row.PictureID] = append(result[row.PictureID], payload.TagResponse{
+		result[row.PictureID] = append(result[row.PictureID], common.TagResponse{
 			ID:   row.ID,
 			Slug: row.Slug,
 			Name: row.Name,

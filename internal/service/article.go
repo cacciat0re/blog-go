@@ -6,19 +6,20 @@ import (
 	"fmt"
 	"strings"
 
+	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
 	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/payload"
 	"gitlab.arorms.cn/arorms/applications/blog/internal/repository"
 )
 
 var ErrArticleNotFound = errors.New("article not found")
 
 type IArticleService interface {
-	Create(ctx context.Context, article *model.Article) error
+	List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error)
+	Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error)
 	GetByID(ctx context.Context, id int64) (model.Article, error)
-	GetBySlug(ctx context.Context, slug string) (payload.ArticleResponse, error)
-	GetAllPublished(ctx context.Context, query payload.ArticleListRequest) (payload.PageResponse[payload.ArticleListItemResponse], error)
-	GetPublishedDetail(ctx context.Context, slug string) (payload.ArticleDetailResponse, error)
+	GetBySlug(ctx context.Context, slug string) (common.ArticleResponse, error)
+	GetAllPublished(ctx context.Context, query common.ArticleListRequest) (model.PageResponse[common.ArticleListItemResponse], error)
+	GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
 
 type ArticleService struct {
@@ -29,16 +30,27 @@ func NewArticleService(repo repository.IArticleRepository) IArticleService {
 	return &ArticleService{repository: repo}
 }
 
-func (s *ArticleService) Create(ctx context.Context, article *model.Article) error {
+func (s *ArticleService) List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size <= 0 {
+		size = common.DefaultArticleListLimit
+	}
+	return s.repository.List(ctx, page, size, keyword, status)
+}
+
+func (s *ArticleService) Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error) {
 	article.Status = strings.ToUpper(strings.TrimSpace(article.Status))
 	if article.Status == "" {
 		article.Status = model.ArticleStatusDraft
 	}
 
-	if err := s.repository.Create(ctx, article); err != nil {
-		return fmt.Errorf("create article: %w", err)
+	created, err := s.repository.Create(ctx, article)
+	if err != nil {
+		return model.Article{}, fmt.Errorf("create article: %w", err)
 	}
-	return nil
+	return created, nil
 }
 
 func (s *ArticleService) GetByID(ctx context.Context, id int64) (model.Article, error) {
@@ -52,24 +64,24 @@ func (s *ArticleService) GetByID(ctx context.Context, id int64) (model.Article, 
 	return article, nil
 }
 
-func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (payload.ArticleResponse, error) {
+func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (common.ArticleResponse, error) {
 	response, err := s.repository.FindBySlug(ctx, slug)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return payload.ArticleResponse{}, ErrArticleNotFound
+			return common.ArticleResponse{}, ErrArticleNotFound
 		}
-		return payload.ArticleResponse{}, fmt.Errorf("find published article %q: %w", slug, err)
+		return common.ArticleResponse{}, fmt.Errorf("find published article %q: %w", slug, err)
 	}
 	return response, nil
 }
 
-func (s *ArticleService) GetPublishedDetail(ctx context.Context, slug string) (payload.ArticleDetailResponse, error) {
+func (s *ArticleService) GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {
 	response, err := s.repository.FindPublishedDetail(ctx, slug)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return payload.ArticleDetailResponse{}, ErrArticleNotFound
+			return common.ArticleDetailResponse{}, ErrArticleNotFound
 		}
-		return payload.ArticleDetailResponse{}, fmt.Errorf("find published article detail %q: %w", slug, err)
+		return common.ArticleDetailResponse{}, fmt.Errorf("find published article detail %q: %w", slug, err)
 	}
 	if response.Category != nil && response.Category.Name == "" {
 		response.Category.Name = response.Category.Slug
@@ -77,12 +89,12 @@ func (s *ArticleService) GetPublishedDetail(ctx context.Context, slug string) (p
 	return response, nil
 }
 
-func (s *ArticleService) GetAllPublished(ctx context.Context, query payload.ArticleListRequest) (payload.PageResponse[payload.ArticleListItemResponse], error) {
-	query = normalizeArticleListRequest(query)
+func (s *ArticleService) GetAllPublished(ctx context.Context, query common.ArticleListRequest) (model.PageResponse[common.ArticleListItemResponse], error) {
+	//query = normalizeArticleListRequest(query)
 
 	items, total, err := s.repository.FindPublished(ctx, query)
 	if err != nil {
-		return payload.PageResponse[payload.ArticleListItemResponse]{}, fmt.Errorf("list published articles: %w", err)
+		return model.PageResponse[common.ArticleListItemResponse]{}, fmt.Errorf("list published articles: %w", err)
 	}
 	for i := range items {
 		if items[i].Category != nil && items[i].Category.Name == "" {
@@ -92,7 +104,7 @@ func (s *ArticleService) GetAllPublished(ctx context.Context, query payload.Arti
 
 	totalPages := int((total + int64(query.Limit) - 1) / int64(query.Limit))
 
-	return payload.PageResponse[payload.ArticleListItemResponse]{
+	return model.PageResponse[common.ArticleListItemResponse]{
 		Content:    items,
 		Total:      total,
 		Limit:      query.Limit,
@@ -102,18 +114,20 @@ func (s *ArticleService) GetAllPublished(ctx context.Context, query payload.Arti
 	}, nil
 }
 
-func normalizeArticleListRequest(query payload.ArticleListRequest) payload.ArticleListRequest {
-	query.Key = strings.TrimSpace(query.Key)
-	query.Category = strings.TrimSpace(query.Category)
-	query.Tag = strings.TrimSpace(query.Tag)
-	if query.Limit <= 0 {
-		query.Limit = payload.DefaultArticleListLimit
-	}
-	if query.Limit > payload.MaxArticleListLimit {
-		query.Limit = payload.MaxArticleListLimit
-	}
-	if query.Offset < 0 {
-		query.Offset = 0
-	}
-	return query
-}
+//func (s *ArticleService) GetLatest(ctx context.Context, num int)
+
+//func normalizeArticleListRequest(query common.ArticleListRequest) common.ArticleListRequest {
+//	query.Key = strings.TrimSpace(query.Key)
+//	query.Category = strings.TrimSpace(query.Category)
+//	query.Tag = strings.TrimSpace(query.Tag)
+//	if query.Limit <= 0 {
+//		query.Limit = common.DefaultArticleListLimit
+//	}
+//	if query.Limit > common.MaxArticleListLimit {
+//		query.Limit = common.MaxArticleListLimit
+//	}
+//	if query.Offset < 0 {
+//		query.Offset = 0
+//	}
+//	return query
+//}

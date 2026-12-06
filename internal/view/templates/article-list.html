@@ -1,56 +1,63 @@
-{{- define "content" -}}
-<section class="mx-auto w-full max-w-6xl px-6 md:px-12">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  {{template "head"}}
+  <title>文章 - BLOG.CACC</title>
+  <meta name="description" content="全部文章的索引，支持按关键词、分类和标签筛选。">
+</head>
+<body>
+  {{template "header"}}
 
-  <div class="mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-rule pb-6">
-    <h1 class="text-[clamp(2rem,6vw,2.5rem)] leading-[1.05]">文章</h1>
-    <p class="text-meta text-ink-faint">显示 {{.Shown}} 篇，共 {{.Total}} 篇</p>
-  </div>
+  <main>
+    <section class="mx-auto w-full max-w-6xl px-6 md:px-12">
+      <div class="mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-rule pb-6">
+        <h1 class="text-[clamp(2rem,6vw,2.5rem)] leading-[1.05]">文章</h1>
+        <p class="text-meta text-ink-faint">显示 {{.Shown}} 篇，共 {{.Total}} 篇</p>
+      </div>
 
-  {{- /* Filters are a plain GET form plus links: every state has an address a
-         crawler can follow, and no script is involved. */}}
-  <form class="mb-6 flex flex-wrap items-end gap-3 print:hidden" method="get" action="{{.BasePath}}">
-    <label class="flex max-w-[32rem] flex-[1_1_18rem] flex-col gap-1.5">
-      <span class="text-xs text-ink-faint">搜索</span>
-      <input class="w-full border border-ink-faint bg-paper px-3 py-2.5 text-[0.9375rem] text-ink placeholder:text-ink-faint focus:border-signal focus:outline-offset-0" type="search" name="key" value="{{.Query.Key}}" placeholder="标题、摘要或正文">
-    </label>
-    {{- if .Query.Category }}
-    <input type="hidden" name="category" value="{{.Query.Category}}">
-    {{- end }}
-    {{- if .Query.Tag }}
-    <input type="hidden" name="tag" value="{{.Query.Tag}}">
-    {{- end }}
-    <button class="inline-block border border-ink bg-ink px-5 py-2.5 text-meta font-medium text-paper hover:border-signal hover:bg-signal" type="submit">搜索</button>
-    {{- if .HasFilters }}
-    <a class="inline-block border border-ink bg-transparent px-5 py-2.5 text-meta font-medium text-ink hover:border-ink hover:bg-ink hover:text-paper" href="{{.ClearHref}}">清除筛选</a>
-    {{- end }}
-  </form>
+      {{/* 筛选是普通 GET 表单加链接：每个状态都有可被爬虫跟踪的地址，不依赖脚本。 */}}
+      <form class="mb-6 flex flex-wrap items-end gap-3 print:hidden" method="get" action="/articles">
+        <label class="flex max-w-[32rem] flex-[1_1_18rem] flex-col gap-1.5">
+          <span class="text-xs text-ink-faint">搜索</span>
+          <input class="w-full border border-ink-faint bg-paper px-3 py-2.5 text-[0.9375rem] text-ink placeholder:text-ink-faint focus:border-signal focus:outline-offset-0" type="search" name="key" value="{{.Key}}" placeholder="标题、摘要或正文">
+        </label>
+        {{if .Category}}<input type="hidden" name="category" value="{{.Category}}">{{end}}
+        {{if .Tag}}<input type="hidden" name="tag" value="{{.Tag}}">{{end}}
+        <button class="inline-block border border-ink bg-ink px-5 py-2.5 text-meta font-medium text-paper hover:border-signal hover:bg-signal" type="submit">搜索</button>
+        {{if .HasFilters}}
+        <a class="inline-block border border-ink bg-transparent px-5 py-2.5 text-meta font-medium text-ink hover:border-ink hover:bg-ink hover:text-paper" href="/articles">清除筛选</a>
+        {{end}}
+      </form>
 
-  {{- if .Filters }}
-  <nav class="flex flex-wrap gap-2 pb-8 print:hidden" aria-label="按分类筛选">
-    {{- range .Filters }}
-    <a class="border border-rule px-3 py-1 text-meta text-ink-muted hover:border-ink hover:text-ink{{if .Active}} border-signal text-signal{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>
-    {{- end }}
-  </nav>
-  {{- end }}
+      {{if .Filters}}
+      <nav class="flex flex-wrap gap-2 pb-8 print:hidden" aria-label="按分类筛选">
+        {{range .Filters}}
+        <a class="border border-rule px-3 py-1 text-meta text-ink-muted hover:border-ink hover:text-ink{{if .Active}} border-signal text-signal{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>
+        {{end}}
+      </nav>
+      {{end}}
+    </section>
 
-</section>
+    <section class="mx-auto w-full max-w-6xl px-6 md:px-12">
+      {{if .Empty}}
+      {{template "empty" "这一页没有匹配的文章。"}}
+      {{else}}
+      {{range .Groups}}
+      <div class="mb-12">
+        <h2 class="pb-2 text-meta font-medium text-ink-faint">{{.Label}}</h2>
+        <div class="border-t border-rule">
+          {{range .Items}}
+          {{template "article-row" .}}
+          {{end}}
+        </div>
+      </div>
+      {{end}}
+      {{end}}
 
-<section class="mx-auto w-full max-w-6xl px-6 md:px-12">
-  {{- if .Empty }}
-  {{- template "empty" "这一页没有匹配的文章。" }}
-  {{- else }}
-  {{- range .Groups }}
-  <div class="mb-12">
-    <h2 class="pb-2 text-meta font-medium text-ink-faint">{{.Label}}</h2>
-    <div class="border-t border-rule">
-      {{- range .Items }}
-      {{- template "article-row" . }}
-      {{- end }}
-    </div>
-  </div>
-  {{- end }}
-  {{- end }}
+      {{template "pagination" .Pagination}}
+    </section>
+  </main>
 
-  {{ template "pagination" .Pagination }}
-</section>
-{{- end -}}
+  {{template "footer"}}
+</body>
+</html>

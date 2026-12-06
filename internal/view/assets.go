@@ -1,29 +1,35 @@
 package view
 
 import (
+	"embed"
 	"io/fs"
 	"strings"
 )
 
-// assetFS publishes the embedded assets at the addresses the templates use.
+// 嵌入的静态资源。index.css 是 Tailwind 的编译产物，input.css 是源文件——
+// 源文件是构建输入，不该出现在这个 FS 里，所以逐项列出而不是整个目录嵌入。
 //
-// On disk the files are grouped by kind, so the Tailwind source can sit next to
-// the stylesheet it produces: assets/css/index.css, assets/css/katex/…,
-// assets/img/logo.svg. The URL space is flatter and stable:
+//go:embed assets/css/index.css assets/css/katex
+//go:embed assets/img
+var assetFiles embed.FS
+
+// Assets 以模板里引用的地址发布静态资源：/assets/index.css、/assets/katex/…、
+// /assets/img/…。配合 http.StripPrefix("/assets/") 使用。
+//
+// 磁盘上按类型分组（Tailwind 源和产物放在一起），URL 空间更扁平、更稳定：
 //
 //	/assets/index.css   ← assets/css/index.css
 //	/assets/katex/…     ← assets/css/katex/…
 //	/assets/img/…       ← assets/img/…
-//
-// The mapping is a table rather than a directory walk: a path either corresponds
-// to a file or it does not, and an unknown path must not accidentally resolve to
-// something else that happens to live in the tree.
+func Assets() fs.FS { return assetFS{files: assetFiles} }
+
+// assetFS 把 URL 空间映射回嵌入路径。用映射表而不是目录遍历：一个路径要么
+// 对应一个文件要么不存在，未知路径不允许意外解析到树里碰巧存在的别的东西。
 type assetFS struct {
-	files fs.FS // rooted at the package directory, paths look like "assets/css/…"
+	files fs.FS // 根在包目录，路径形如 "assets/css/…"
 }
 
-// publish maps a URL path under /assets to embedded paths, most specific first.
-// The first path that exists wins; there are no duplicates between the groups.
+// publish 把 /assets 下的 URL 路径映射为嵌入路径。
 func (a assetFS) publish(name string) []string {
 	switch {
 	case name == "index.css":
@@ -36,8 +42,7 @@ func (a assetFS) publish(name string) []string {
 	return nil
 }
 
-// Open implements fs.FS over URL space. Directories are not published: /assets
-// holds files only, so a request for a directory is a 404 rather than a listing.
+// Open 实现 fs.FS。不发布目录：/assets 只有文件，请求目录返回 404 而不是列表。
 func (a assetFS) Open(name string) (fs.File, error) {
 	for _, candidate := range a.publish(name) {
 		if f, err := a.files.Open(candidate); err == nil {

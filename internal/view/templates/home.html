@@ -1,38 +1,39 @@
-{{- define "content" -}}
-<section class="mx-auto w-full max-w-6xl px-6 md:px-12">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  {{template "head"}}
+  <title>SHENG ZIHAN 的技术博客</title>
+  <meta name="description" content="记录软件架构、分布式系统，以及那些只在规模出现后才暴露的工程问题。">
+</head>
+<body>
+  {{template "header"}}
 
-  {{- /* The masthead is the one place the page raises its voice: a single
-         oversized line on the left, the note and counters as marginalia. */}}
-  <div class="grid grid-cols-1 gap-4 border-b border-rule pb-8 md:grid-cols-12 md:items-end">
-    <h1 class="text-[clamp(3rem,12vw,7.5rem)] font-bold leading-[0.86] tracking-[-0.045em] md:col-span-8">BLOG.CACC</h1>
-    <p class="self-end text-[0.9375rem] text-ink-muted md:col-span-3 md:col-start-10">关于结构、系统与代码的笔记。</p>
-  </div>
+  <main>
+    <section class="mx-auto w-full max-w-6xl px-6 md:px-12">
+      <div class="flex flex-wrap items-center justify-center gap-4 border-b border-rule py-10 md:gap-6">
+        <h1 class="text-[clamp(3rem,12vw,7.5rem)] font-bold leading-[0.86] tracking-[-0.045em]">BLOG<span class="text-signal">.</span>CACC</h1>
+      </div>
+    </section>
 
-<!--  <div class="grid grid-cols-1 gap-8 border-b border-rule py-10 md:grid-cols-12">-->
-<!--    <p class="max-w-[46ch] text-lead md:col-span-6">记录软件架构、分布式系统，以及那些只在规模出现后才暴露的工程问题。</p>-->
-<!--    <p class="flex flex-wrap gap-3 md:col-span-5 md:col-start-8 md:justify-self-end">-->
-<!--      <a class="inline-block border border-ink bg-ink px-5 py-2.5 text-meta font-medium text-paper hover:border-signal hover:bg-signal" href="/articles">开始阅读</a>-->
-<!--    </p>-->
-<!--  </div>-->
+    <section class="mx-auto mt-12 w-full max-w-6xl px-6 md:px-12">
+      <div class="flex items-baseline justify-between gap-4 border-b border-rule pb-4">
+        <h2 class="text-h2">最新文章</h2>
+        <a class="text-meta font-medium text-ink-muted hover:text-signal" href="/articles">全部文章 →</a>
+      </div>
 
-</section>
+      {{if .Articles}}
+      {{/* 3×2 卡片网格。容器画上边和左边线，每张卡画自己的右边和下边线，细线不会叠成粗线。 */}}
+      <div class="mt-8 grid grid-cols-1 border-t border-l border-rule sm:grid-cols-2 lg:grid-cols-3">
+        {{range .Articles}}
+        {{template "article-card" .}}
+        {{end}}
+      </div>
+      {{else}}
+      {{template "empty" "暂无文章。"}}
+      {{end}}
+    </section>
+  </main>
 
-<section class="mx-auto mt-12 w-full max-w-6xl px-6 md:px-12">
-
-  <div class="flex items-baseline justify-between gap-4 border-b border-rule pb-4">
-    <h2 class="text-h2">最新文章</h2>
-    <a class="text-meta font-medium text-ink-muted hover:text-signal" href="/articles">全部文章 →</a>
-  </div>
-
-  <div class="border-t border-rule">
-    {{- if .Articles }}
-    {{- range .Articles }}
-    {{- template "article-row" . }}
-    {{- end }}
-    {{- else }}
-    {{- template "empty" "暂无文章。" }}
-    {{- end }}
-  </div>
-
-</section>
-{{- end -}}
+  {{template "footer"}}
+</body>
+</html>

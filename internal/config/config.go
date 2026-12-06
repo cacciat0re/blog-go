@@ -7,9 +7,9 @@ import (
 )
 
 type Configs struct {
-	Server   ServerConfig   `yaml:"server"`
-	Database DatabaseConfig `yaml:"database"`
-	CORS     CORSConfig     `yaml:"cors"`
+	Server ServerConfig   `yaml:"server"`
+	DB     DatabaseConfig `yaml:"database"`
+	CORS   CORSConfig     `yaml:"cors"`
 }
 
 type ServerConfig struct {

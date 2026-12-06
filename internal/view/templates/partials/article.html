@@ -1,10 +1,6 @@
 {{- /*
-  Reusable fragments. Each block takes the value it needs as its argument, so
-  {{template "article-row" .}} inside a range works on the row, not the page.
-
-  The row is the index entry from the legacy design: position and date in the
-  left margin, title and summary on the measure, facets pinned right. All
-  metadata is set in the monospace family, all of it uppercase-free.
+  文章相关的可复用片段。每个 define 接收自己需要的值作为参数，
+  range 里 {{template "article-row" .}} 作用在行上，而不是页面上。
 */ -}}
 
 {{- define "article-row" -}}
@@ -30,9 +26,28 @@
 </article>
 {{- end -}}
 
+{{- /* 首页卡片。整格是链接；分类只能印成标签，链接里不能嵌套链接。 */ -}}
+{{- define "article-card" -}}
+<a class="group flex flex-col gap-4 border-r border-b border-rule p-6 hover:bg-signal/5" href="{{.Href}}">
+  <p class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-meta text-ink-faint">
+    <span class="flex items-baseline gap-3">
+      <span>[{{.Index}}]</span>
+      {{- if .DateISO }}<time datetime="{{.DateISO}}">{{.DateDisplay}}</time>{{- end }}
+    </span>
+    {{- if .Category }}
+    <span class="border border-rule px-2 py-0.5">{{.Category.Label}}</span>
+    {{- end }}
+  </p>
+  <h3 class="text-row tracking-[-0.015em] group-hover:text-signal">{{.Title}}</h3>
+  {{- if .Summary }}
+  <p class="line-clamp-2 text-[0.9375rem] leading-[1.7] text-ink-muted">{{.Summary}}</p>
+  {{- end }}
+</a>
+{{- end -}}
+
 {{- define "pagination" -}}
 {{- if . }}
-<nav class="mt-8 flex flex-wrap items-baseline gap-4 border-t border-rule pt-6 text-meta print:hidden" aria-label="文章">
+<nav class="mt-8 flex flex-wrap items-baseline gap-4 border-t border-rule pt-6 text-meta print:hidden" aria-label="分页">
   {{- if .First }}
   <a class="text-ink-muted hover:text-signal" href="{{.First.Href}}" rel="first">首页</a>
   <a class="text-ink-muted hover:text-signal" href="{{.Prev.Href}}" rel="prev">← 上一页</a>

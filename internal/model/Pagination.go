@@ -1,8 +1,8 @@
-package payload
+package model
 
 type PageRequest struct {
-	Limit  int
-	Offset int
+	Page int `json:"page"`
+	Size int `json:"size"`
 }
 
 type PageResponse[T any] struct {

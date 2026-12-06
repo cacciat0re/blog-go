@@ -1,24 +1,20 @@
-// Package view renders the public HTML pages with the standard library's
-// html/template.
+// Package view 持有站点的模板和静态资源。
 //
-// The site is Chinese-only: there is one template set, parsed at boot.
+// 它只做两件事，没有渲染抽象：启动时把每个页面解析成一套独立的原始
+// html/template 模板集；把嵌入的静态资源按模板里引用的地址发布出去。
+// 页面文件本身就是完整文档（自己的 <head> 元信息自己写），partials 是
+// 唯一共享物，所以每个页面需要独立的一套模板。
 package view
 
 import (
-	"bytes"
 	"embed"
 	"fmt"
 	"html/template"
-	"io/fs"
-	"log"
+	"io"
 	"net/http"
-	"strconv"
-
-	"gitlab.arorms.cn/arorms/applications/blog/internal/viewmodel"
 )
 
-// View names identify a template set. They are logical names, not filenames: a
-// handler never needs to know which .html file ends up being used.
+// 页面名。handler 只用这个名字，不需要知道背后的文件。
 const (
 	HomeView          = "home"
 	ArticleListView   = "article-list"
@@ -28,25 +24,7 @@ const (
 	ErrorView         = "error"
 )
 
-// Page is a successful response: which view to use, and the view model to print.
-type Page struct {
-	View   string
-	Status int // 0 means 200
-	Data   any // one of the structs in internal/viewmodel
-}
-
-// The embedded file set: the source templates plus the assets that are served.
-//
-// The CSS is listed file by file rather than as "assets" so the Tailwind source
-// (assets/css/input.css) stays out of the binary — it is a build input, not
-// something a browser should ever be able to download.
-//
-//go:embed templates
-//go:embed assets/css/index.css assets/css/katex
-//go:embed assets/img
-var files embed.FS
-
-// pageFiles maps a view name to the file that defines its "content" block.
+// pageFiles 把页面名映射到页面文件。加新页面 = 这里登记一行。
 var pageFiles = map[string]string{
 	HomeView:          "home.html",
 	ArticleListView:   "article-list.html",
@@ -56,122 +34,32 @@ var pageFiles = map[string]string{
 	ErrorView:         "error.html",
 }
 
-// Renderer holds one parsed template set per view.
-type Renderer struct {
-	sets map[string]*template.Template
-}
+//go:embed templates
+var tmplFS embed.FS
 
-// New parses every template set.
-//
-// Parsing is eager because a template error should stop the process at boot
-// instead of failing a reader's page later.
-func New() (*Renderer, error) {
-	r := &Renderer{sets: make(map[string]*template.Template, len(pageFiles))}
+// sets 每个页面一套独立模板（partials + 该页面文件）。
+// 不能把多个页面塞进同一套——它们各自的文档根会互相冲突。
+var sets = map[string]*template.Template{}
+
+func init() {
 	for name, page := range pageFiles {
-		t, err := template.New("layout.html").ParseFS(files,
-			"templates/layouts/layout.html",
+		sets[name] = template.Must(template.ParseFS(tmplFS,
 			"templates/partials/*.html",
 			"templates/"+page,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("parse view %q: %w", name, err)
-		}
-		if t.Lookup("layout.html") == nil {
-			return nil, fmt.Errorf("view %q: layout template missing", name)
-		}
-		if t.Lookup("content") == nil {
-			return nil, fmt.Errorf("view %q: %s does not define \"content\"", name, page)
-		}
-		r.sets[name] = t
-	}
-	return r, nil
-}
-
-// Assets returns the embedded static files, addressed as the templates refer to
-// them: /assets/index.css, /assets/katex/…, /assets/img/….
-func Assets() fs.FS { return assetFS{files: files} }
-
-// Render writes a page.
-//
-// The document is rendered into a buffer first: if template execution fails,
-// nothing has been written yet and the caller can still answer with a clean 500.
-func (r *Renderer) Render(w http.ResponseWriter, p Page) error {
-	return r.write(w, p.Data, p.View, statusOf(p.Status))
-}
-
-// RenderError writes the shared error page for status. It never fails silently:
-// when even the error page cannot be rendered, it falls back to a plain-text
-// status body.
-func (r *Renderer) RenderError(w http.ResponseWriter, status int, detail error) {
-	if status >= http.StatusInternalServerError && detail != nil {
-		log.Printf("view: rendering %d page: %v", status, detail)
-	}
-
-	title, message := errorText(status)
-
-	// The nav is built from fixed section paths, so an error page needs no
-	// database access — the last thing an error path should do is query.
-	data := viewmodel.ErrorViewModel{
-		Meta: viewmodel.Meta{
-			SiteName:    SiteName,
-			Title:       title,
-			Description: message,
-		},
-		Status:  status,
-		Title:   title,
-		Message: message,
-		HomeURL: "/",
-	}
-	if err := r.write(w, data, ErrorView, status); err != nil {
-		log.Printf("view: rendering %d error page: %v", status, err)
-		http.Error(w, http.StatusText(status), status)
+		))
 	}
 }
 
-func (r *Renderer) write(w http.ResponseWriter, data any, name string, status int) error {
-	meta := viewmodel.MetaOf(data)
-
-	t, ok := r.sets[name]
+// Execute 把一个页面渲染到 w。data 就是页面模板直接使用的数据，没有包装。
+// 如果 w 是 http.ResponseWriter（正常情况都是），顺手把 Content-Type 定死，
+// 不依赖浏览器的嗅探。
+func Execute(w io.Writer, name string, data any) error {
+	if rw, ok := w.(http.ResponseWriter); ok {
+		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+	}
+	t, ok := sets[name]
 	if !ok {
-		return fmt.Errorf("view: unknown view %q", name)
+		return fmt.Errorf("view: unknown page %q", name)
 	}
-
-	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "layout.html", document{Meta: meta, Data: data}); err != nil {
-		return fmt.Errorf("view: execute %q: %w", name, err)
-	}
-
-	w.Header().Set("Content-Language", "zh-CN")
-	if status != http.StatusOK {
-		w.Header().Set("Cache-Control", "no-store")
-	} else {
-		w.Header().Set("Cache-Control", "private, no-cache")
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
-	w.WriteHeader(status)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-// document is the single value every template set is executed with. The layout
-// reads .Meta for <head> and every partial reads .Data.
-type document struct {
-	Meta viewmodel.Meta
-	Data any
-}
-
-func statusOf(status int) int {
-	if status == 0 {
-		return http.StatusOK
-	}
-	return status
-}
-
-// errorText is the fixed copy of the shared error page.
-func errorText(status int) (title, message string) {
-	if status == http.StatusNotFound {
-		return "页面未找到", "你访问的地址在本站不存在。"
-	}
-	return "服务器出错", "服务器无法生成这个页面，错误已经记录。"
+	return t.ExecuteTemplate(w, pageFiles[name], data)
 }

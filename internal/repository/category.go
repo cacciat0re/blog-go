@@ -5,12 +5,12 @@ import (
 
 	"gorm.io/gorm"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/payload"
+	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
 )
 
 type ICategoryRepository interface {
-	FindAll(ctx context.Context) ([]payload.CategoryResponse, error)
-	FindBySlug(ctx context.Context, slug string) (payload.CategoryResponse, error)
+	FindAll(ctx context.Context) ([]common.CategoryResponse, error)
+	FindBySlug(ctx context.Context, slug string) (common.CategoryResponse, error)
 }
 
 type CategoryRepository struct {
@@ -23,8 +23,8 @@ func NewCategoryRepository(db *gorm.DB) *CategoryRepository {
 	return &CategoryRepository{db: db}
 }
 
-func (r *CategoryRepository) FindAll(ctx context.Context) ([]payload.CategoryResponse, error) {
-	items := make([]payload.CategoryResponse, 0)
+func (r *CategoryRepository) FindAll(ctx context.Context) ([]common.CategoryResponse, error) {
+	items := make([]common.CategoryResponse, 0)
 	err := r.db.WithContext(ctx).
 		Table("categories AS c").
 		Select("c.id, c.slug, c.name, c.parent_id").
@@ -33,18 +33,18 @@ func (r *CategoryRepository) FindAll(ctx context.Context) ([]payload.CategoryRes
 	return items, err
 }
 
-func (r *CategoryRepository) FindBySlug(ctx context.Context, slug string) (payload.CategoryResponse, error) {
-	var item payload.CategoryResponse
+func (r *CategoryRepository) FindBySlug(ctx context.Context, slug string) (common.CategoryResponse, error) {
+	var item common.CategoryResponse
 	result := r.db.WithContext(ctx).
 		Table("categories AS c").
 		Select("c.id, c.slug, c.name, c.parent_id").
 		Where("c.slug = ?", slug).
 		Scan(&item)
 	if result.Error != nil {
-		return payload.CategoryResponse{}, result.Error
+		return common.CategoryResponse{}, result.Error
 	}
 	if result.RowsAffected == 0 {
-		return payload.CategoryResponse{}, ErrNotFound
+		return common.CategoryResponse{}, ErrNotFound
 	}
 	return item, nil
 }

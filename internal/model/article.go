@@ -20,7 +20,31 @@ type Article struct {
 	HTMLContent     string    `json:"html_content" gorm:"column:html_content;type:text;not null"`
 	CategoryID      *int64    `json:"category_id" gorm:"column:category_id;index"`
 	Category        *Category `json:"category,omitempty" gorm:"foreignKey:CategoryID"`
-	Tags            []Tag     `json:"tags,omitempty" gorm:"many2many:article_tags;"`
 	CreatedAt       time.Time `json:"created_at" gorm:"column:created_at;not null"`
 	UpdatedAt       time.Time `json:"updated_at" gorm:"column:updated_at;not null"`
+}
+
+// 注意：tags 不存在 articles 表的列里，真实结构是 tags + article_tags
+// 两张关联表（见 migrations/000002）。请求里的 Tags 只进关联表。
+
+type ArticleSummary struct {
+	ID        int64     `json:"id"`
+	Slug      string    `json:"slug"`
+	Title     string    `json:"title"`
+	Summary   string    `json:"summary"`
+	Status    string    `json:"status"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Category  *Category `json:"category,omitempty" gorm:"-"`
+	Tags      []string  `json:"tags" gorm:"-"`
+}
+
+type ArticleUpsertReq struct {
+	Slug            string `json:"slug"`
+	Title           string `json:"title"`
+	Summary         string `json:"summary"`
+	MarkdownContent string `json:"content"`
+	HTMLContent     string `json:"html_content"`
+	Status          string `json:"status"`
+	CategoryID      *int64 `json:"category_id,omitempty"`
+	Tags            []string
 }

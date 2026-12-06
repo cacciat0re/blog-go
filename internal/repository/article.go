@@ -3,23 +3,25 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"gorm.io/gorm"
 
+	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
 	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/payload"
 )
 
 var ErrNotFound = errors.New("record not found")
 
 type IArticleRepository interface {
-	Create(ctx context.Context, article *model.Article) error
+	List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error)
+	Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error)
 	FindByID(ctx context.Context, id int64) (model.Article, error)
-	FindBySlug(ctx context.Context, slug string) (payload.ArticleResponse, error)
-	FindPublished(ctx context.Context, query payload.ArticleListRequest) ([]payload.ArticleListItemResponse, int64, error)
-	FindPublishedDetail(ctx context.Context, slug string) (payload.ArticleDetailResponse, error)
+	FindBySlug(ctx context.Context, slug string) (common.ArticleResponse, error)
+	FindPublished(ctx context.Context, query common.ArticleListRequest) ([]common.ArticleListItemResponse, int64, error)
+	FindPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
 
 type ArticleRepository struct {
@@ -32,8 +34,82 @@ func NewArticleRepository(db *gorm.DB) *ArticleRepository {
 	return &ArticleRepository{db: db}
 }
 
-func (r *ArticleRepository) Create(ctx context.Context, article *model.Article) error {
-	return r.db.WithContext(ctx).Omit("Tags", "Category").Create(article).Error
+// listQuery 构建列表的共享 FROM/WHERE 条件。Count 和 Scan 各自调用一次，
+// 不能复用同一个语句——Count 会改写它。
+func (r *ArticleRepository) listQuery(ctx context.Context, keyword, status string) *gorm.DB {
+	db := r.db.WithContext(ctx).Model(&model.Article{}).Table("articles")
+	if keyword != "" {
+		pattern := "%" + escapeLike(keyword) + "%"
+		db = db.Where("title ILIKE ? OR markdown_content ILIKE ? OR summary ILIKE ?", pattern, pattern, pattern)
+	}
+	if status != "" {
+		db = db.Where("status = ?", status)
+	}
+	return db
+}
+
+func (r *ArticleRepository) List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error) {
+	var total int64
+	if err := r.listQuery(ctx, keyword, status).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var summaries []model.ArticleSummary
+	if err := r.listQuery(ctx, keyword, status).
+		Order("updated_at desc").
+		Offset((page - 1) * size).
+		Limit(size).
+		Scan(&summaries).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return summaries, total, nil
+}
+
+func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsertReq) (model.Article, error) {
+	article := model.Article{
+		Slug:            req.Slug,
+		Status:          req.Status,
+		Title:           req.Title,
+		Summary:         req.Summary,
+		MarkdownContent: req.MarkdownContent,
+		HTMLContent:     req.HTMLContent,
+		CategoryID:      req.CategoryID,
+	}
+	if err := r.db.WithContext(ctx).Omit("Category").Create(&article).Error; err != nil {
+		return model.Article{}, err
+	}
+	if err := r.attachTags(ctx, article.ID, req.Tags); err != nil {
+		return model.Article{}, err
+	}
+	return article, nil
+}
+
+// attachTags 把请求里的标签写进 tags + article_tags 关联表：
+// 标签按 slug（小写）upsert，再挂到文章上，重复挂载被复合主键挡掉。
+func (r *ArticleRepository) attachTags(ctx context.Context, articleID int64, tags []string) error {
+	for _, tag := range tags {
+		tag = strings.TrimSpace(tag)
+		if tag == "" {
+			continue
+		}
+
+		var tagID int64
+		err := r.db.WithContext(ctx).Raw(`
+			INSERT INTO tags (slug, name) VALUES (lower(?), ?)
+			ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name
+			RETURNING id`, tag, tag).Scan(&tagID).Error
+		if err != nil {
+			return fmt.Errorf("upsert tag %q: %w", tag, err)
+		}
+
+		if err := r.db.WithContext(ctx).Exec(
+			`INSERT INTO article_tags (article_id, tag_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
+			articleID, tagID).Error; err != nil {
+			return fmt.Errorf("link tag %q to article %d: %w", tag, articleID, err)
+		}
+	}
+	return nil
 }
 
 func (r *ArticleRepository) FindByID(ctx context.Context, id int64) (model.Article, error) {
@@ -47,8 +123,8 @@ func (r *ArticleRepository) FindByID(ctx context.Context, id int64) (model.Artic
 	return article, err
 }
 
-func (r *ArticleRepository) FindBySlug(ctx context.Context, slug string) (payload.ArticleResponse, error) {
-	var response payload.ArticleResponse
+func (r *ArticleRepository) FindBySlug(ctx context.Context, slug string) (common.ArticleResponse, error) {
+	var response common.ArticleResponse
 	result := r.db.WithContext(ctx).
 		Table("articles").
 		Select(`slug,
@@ -59,10 +135,10 @@ func (r *ArticleRepository) FindBySlug(ctx context.Context, slug string) (payloa
 		Where("status = ? AND slug = ?", model.ArticleStatusPublished, slug).
 		Scan(&response)
 	if result.Error != nil {
-		return payload.ArticleResponse{}, result.Error
+		return common.ArticleResponse{}, result.Error
 	}
 	if result.RowsAffected == 0 {
-		return payload.ArticleResponse{}, ErrNotFound
+		return common.ArticleResponse{}, ErrNotFound
 	}
 	return response, nil
 }
@@ -84,7 +160,7 @@ type articleDetailRow struct {
 
 // FindPublishedDetail loads one published article with the facets the public
 // detail page shows.
-func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string) (payload.ArticleDetailResponse, error) {
+func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {
 	var row articleDetailRow
 	result := r.db.WithContext(ctx).
 		Table("articles").
@@ -104,18 +180,18 @@ func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string
 		Where("articles.status = ? AND articles.slug = ?", model.ArticleStatusPublished, slug).
 		Scan(&row)
 	if result.Error != nil {
-		return payload.ArticleDetailResponse{}, result.Error
+		return common.ArticleDetailResponse{}, result.Error
 	}
 	if result.RowsAffected == 0 {
-		return payload.ArticleDetailResponse{}, ErrNotFound
+		return common.ArticleDetailResponse{}, ErrNotFound
 	}
 
 	tagsByArticle, err := r.findTagsByArticleIDs(ctx, []int64{row.ID})
 	if err != nil {
-		return payload.ArticleDetailResponse{}, err
+		return common.ArticleDetailResponse{}, err
 	}
 
-	response := payload.ArticleDetailResponse{
+	response := common.ArticleDetailResponse{
 		ID:        row.ID,
 		Slug:      row.Slug,
 		Title:     row.Title,
@@ -127,10 +203,10 @@ func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string
 		Tags:      tagsByArticle[row.ID],
 	}
 	if response.Tags == nil {
-		response.Tags = []payload.TagResponse{}
+		response.Tags = []common.TagResponse{}
 	}
 	if row.CategoryID != nil {
-		category := &payload.CategoryResponse{ParentID: row.CategoryParentID}
+		category := &common.CategoryResponse{ParentID: row.CategoryParentID}
 		if row.CategorySlug != nil {
 			category.Slug = *row.CategorySlug
 		}
@@ -158,7 +234,7 @@ type articleListRow struct {
 
 // publishedArticlesQuery builds the shared FROM/WHERE conditions. It must not
 // carry Select/Order/Limit/Offset because Count reuses it.
-func (r *ArticleRepository) publishedArticlesQuery(ctx context.Context, query payload.ArticleListRequest) *gorm.DB {
+func (r *ArticleRepository) publishedArticlesQuery(ctx context.Context, query common.ArticleListRequest) *gorm.DB {
 	db := r.db.WithContext(ctx).
 		Model(&model.Article{}).
 		Joins("LEFT JOIN categories AS c ON c.id = articles.category_id").
@@ -184,7 +260,7 @@ func (r *ArticleRepository) publishedArticlesQuery(ctx context.Context, query pa
 	return db
 }
 
-func (r *ArticleRepository) FindPublished(ctx context.Context, query payload.ArticleListRequest) ([]payload.ArticleListItemResponse, int64, error) {
+func (r *ArticleRepository) FindPublished(ctx context.Context, query common.ArticleListRequest) ([]common.ArticleListItemResponse, int64, error) {
 	var total int64
 	if err := r.publishedArticlesQuery(ctx, query).Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -212,7 +288,7 @@ func (r *ArticleRepository) FindPublished(ctx context.Context, query payload.Art
 		return nil, 0, err
 	}
 
-	items := make([]payload.ArticleListItemResponse, 0, len(rows))
+	items := make([]common.ArticleListItemResponse, 0, len(rows))
 	if len(rows) == 0 {
 		return items, total, nil
 	}
@@ -227,7 +303,7 @@ func (r *ArticleRepository) FindPublished(ctx context.Context, query payload.Art
 	}
 
 	for _, row := range rows {
-		item := payload.ArticleListItemResponse{
+		item := common.ArticleListItemResponse{
 			ID:        row.ID,
 			Slug:      row.Slug,
 			Title:     row.Title,
@@ -238,10 +314,10 @@ func (r *ArticleRepository) FindPublished(ctx context.Context, query payload.Art
 			Tags:      tagsByArticle[row.ID],
 		}
 		if item.Tags == nil {
-			item.Tags = []payload.TagResponse{}
+			item.Tags = []common.TagResponse{}
 		}
 		if row.CategoryID != nil {
-			category := &payload.CategoryResponse{ParentID: row.CategoryParentID}
+			category := &common.CategoryResponse{ParentID: row.CategoryParentID}
 			if row.CategorySlug != nil {
 				category.Slug = *row.CategorySlug
 			}
@@ -261,9 +337,10 @@ func escapeLike(value string) string {
 	return likeEscaper.Replace(value)
 }
 
-func (r *ArticleRepository) findTagsByArticleIDs(ctx context.Context, articleIDs []int64) (map[int64][]payload.TagResponse, error) {
+func (r *ArticleRepository) findTagsByArticleIDs(ctx context.Context, articleIDs []int64) (map[int64][]common.TagResponse, error) {
 	type tagRow struct {
 		ArticleID int64
+		ID        int64
 		Slug      string
 		Name      string
 	}
@@ -271,7 +348,7 @@ func (r *ArticleRepository) findTagsByArticleIDs(ctx context.Context, articleIDs
 	var rows []tagRow
 	err := r.db.WithContext(ctx).
 		Table("article_tags AS art").
-		Select("art.article_id, t.slug, t.name").
+		Select("art.article_id, t.id, t.slug, t.name").
 		Joins("JOIN tags AS t ON t.id = art.tag_id").
 		Where("art.article_id IN ?", articleIDs).
 		Order("t.name ASC").
@@ -281,9 +358,10 @@ func (r *ArticleRepository) findTagsByArticleIDs(ctx context.Context, articleIDs
 		return nil, err
 	}
 
-	result := make(map[int64][]payload.TagResponse, len(articleIDs))
+	result := make(map[int64][]common.TagResponse, len(articleIDs))
 	for _, row := range rows {
-		result[row.ArticleID] = append(result[row.ArticleID], payload.TagResponse{
+		result[row.ArticleID] = append(result[row.ArticleID], common.TagResponse{
+			ID:   row.ID,
 			Slug: row.Slug,
 			Name: row.Name,
 		})

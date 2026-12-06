@@ -23,7 +23,6 @@
       href="#star-geometry"
       fill="#FFFFFF"
       stroke="#FFFFFF"
-      stroke-width="14"
       stroke-linejoin="miter"
       stroke-miterlimit="4"
     />

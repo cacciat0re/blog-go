@@ -55,7 +55,7 @@ func run() error {
 		return fmt.Errorf("load embedded migrations: %w", err)
 	}
 
-	m, err := migrate.NewWithSourceInstance("iofs", src, databaseURL(cfg.Database))
+	m, err := migrate.NewWithSourceInstance("iofs", src, databaseURL(cfg.DB))
 	if err != nil {
 		// NewWithSourceInstance does not close the source instance when the
 		// database fails to open.

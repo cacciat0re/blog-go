@@ -1,13 +1,24 @@
-{{- define "content" -}}
-<section class="mx-auto w-full max-w-6xl px-6 md:px-12" xmlns:href="http://www.w3.org/1999/xhtml">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  {{template "head"}}
+  <title>关于 - BLOG.ARORMS.CN</title>
+  <meta name="description" content="关于本站">
+</head>
+<body>
+  {{template "header"}}
 
-  <div class="mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-rule pb-6">
-    <h1 class="text-[clamp(2rem,6vw,2.5rem)] leading-[1.05]">关于</h1>
-  </div>
+  <main>
+    <section class="mx-auto w-full max-w-6xl px-6 md:px-12">
+      <div class="mb-8 flex flex-wrap items-baseline justify-between gap-4 border-b border-rule pb-6">
+        <h1 class="text-[clamp(2rem,6vw,2.5rem)] leading-[1.05]">关于</h1>
+      </div>
+      <div class="prose max-w-[60ch]">
+        <p>个人 GitHub：<a href="https://github.com/cacciat0re">https://github.com/cacciat0re</a></p>
+      </div>
+    </section>
+  </main>
 
-  <div class="prose max-w-[60ch]">
-    <p>个人 GitHub：<a href="https://github.com/cacciat0re">https://github.com/cacciat0re</a></p>
-  </div>
-
-</section>
-{{- end -}}
+  {{template "footer"}}
+</body>
+</html>
