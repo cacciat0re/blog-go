@@ -4,12 +4,12 @@
   {{template "head"}}
   <title>{{.Title}} - BLOG.CACC</title>
   <meta name="description" content="{{.Summary}}">
-  {{/* 卡片预览信息：聊天工具里分享链接时展示。 */}}
+  {{/* Card preview info, shown when the link is shared in chat apps. */}}
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="BLOG.CACC">
   <meta property="og:title" content="{{.Title}}">
   <meta property="og:description" content="{{.Summary}}">
-  {{/* TODO: og:image —— 数据库还没有文章封面字段，等后台加上后补。 */}}
+  {{/* TODO: og:image — pending an article cover field in the database, add once the admin side has one. */}}
 </head>
 <body>
   {{template "header"}}
@@ -41,9 +41,10 @@
         </header>
 
         {{/*
-          正文来自 articles.html_content，由管理端在保存时从 Markdown 渲染。
-          它是全站唯一允许不经转义直接输出的值。它的后代样式写在 input.css，
-          因为标记来自数据库而不是模板。
+          The body comes from articles.html_content, rendered from Markdown by
+          the admin side at save time. It is the only value on the site allowed
+          to be printed unescaped. Its descendant styles live in input.css,
+          because the markup comes from the database, not the template.
         */}}
         {{if .Content}}
         <div class="prose">{{.Content}}</div>

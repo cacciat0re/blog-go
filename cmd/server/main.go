@@ -36,8 +36,6 @@ func main() {
 
 	viewHandler := handler.NewViewHandler(articleService, categoryService, pictureService)
 	articleAPI := handler.NewArticleAPI(articleService)
-	categoryAPI := handler.NewCategoryAPI(categoryService)
-	pictureAPI := handler.NewPictureAPI(pictureService)
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -52,10 +50,8 @@ func main() {
 
 	viewHandler.RegisterRoutes(router)
 	articleAPI.RegisterRoutes(router)
-	categoryAPI.RegisterRoutes(router)
-	pictureAPI.RegisterRoutes(router)
 
-	// 全站 404 用错误页渲染。
+	// Site-wide 404 renders the error page.
 	router.NotFound(viewHandler.NotFound)
 
 	// Embedded stylesheet, fonts and images.

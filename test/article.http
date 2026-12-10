@@ -1,21 +1,13 @@
-### List articles (default)
-GET {{baseUrl}}/api/articles?limit=20&offset=0
+### List articles (default pagination)
+GET {{baseUrl}}/api/articles
 Accept: application/json
 
-### List articles with filters
-GET {{baseUrl}}/api/articles?key=%E7%A4%BA%E4%BE%8B&category=backend&tag=go&limit=10&offset=0
+### List articles with pagination
+GET {{baseUrl}}/api/articles?page=2&size=5
 Accept: application/json
 
-### List articles next page
-GET {{baseUrl}}/api/articles?limit=5&offset=5
-Accept: application/json
-
-### Get article by id
-GET {{baseUrl}}/api/articles/1
-Accept: application/json
-
-### Get article by id that does not exist (expect 404)
-GET {{baseUrl}}/api/articles/999999
+### List articles with keyword and status filters
+GET {{baseUrl}}/api/articles?keyword=hello&status=PUBLISHED&size=20
 Accept: application/json
 
 ### Create article
@@ -32,6 +24,42 @@ Accept: application/json
   "html_content": "<h1>你好</h1><p>这是一篇示例文章。</p>"
 }
 
-### Public article page (MVC)
+### Update article
+PUT {{baseUrl}}/api/articles/1
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "hello-world",
+  "status": "PUBLISHED",
+  "title": "你好，世界（更新）",
+  "summary": "示例文章，已更新",
+  "markdown_content": "# 你好\n\n内容已更新。",
+  "html_content": "<h1>你好</h1><p>内容已更新。</p>"
+}
+
+### Update article that does not exist (expect 404)
+PUT {{baseUrl}}/api/articles/999999
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "missing",
+  "title": "不存在的文章"
+}
+
+### Delete article
+DELETE {{baseUrl}}/api/articles/1
+Accept: application/json
+
+### Delete article that does not exist (expect 404)
+DELETE {{baseUrl}}/api/articles/999999
+Accept: application/json
+
+### Public article list page
+GET {{baseUrl}}/articles
+Accept: text/html
+
+### Public article detail page
 GET {{baseUrl}}/articles/hello-world
 Accept: text/html

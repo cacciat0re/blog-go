@@ -16,8 +16,8 @@ var ErrArticleNotFound = errors.New("article not found")
 type IArticleService interface {
 	List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error)
 	Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error)
-	GetByID(ctx context.Context, id int64) (model.Article, error)
-	GetBySlug(ctx context.Context, slug string) (common.ArticleResponse, error)
+	Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error)
+	Delete(ctx context.Context, id int64) error
 	GetAllPublished(ctx context.Context, query common.ArticleListRequest) (model.PageResponse[common.ArticleListItemResponse], error)
 	GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
@@ -35,7 +35,7 @@ func (s *ArticleService) List(ctx context.Context, page, size int, keyword, stat
 		page = 1
 	}
 	if size <= 0 {
-		size = common.DefaultArticleListLimit
+		size = 20
 	}
 	return s.repository.List(ctx, page, size, keyword, status)
 }
@@ -53,26 +53,31 @@ func (s *ArticleService) Create(ctx context.Context, article *model.ArticleUpser
 	return created, nil
 }
 
-func (s *ArticleService) GetByID(ctx context.Context, id int64) (model.Article, error) {
-	article, err := s.repository.FindByID(ctx, id)
+func (s *ArticleService) Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error) {
+	article.Status = strings.ToUpper(strings.TrimSpace(article.Status))
+	if article.Status == "" {
+		article.Status = model.ArticleStatusDraft
+	}
+
+	updated, err := s.repository.Update(ctx, id, article)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return model.Article{}, ErrArticleNotFound
 		}
-		return model.Article{}, fmt.Errorf("find article %d: %w", id, err)
+		return model.Article{}, fmt.Errorf("update article %d: %w", id, err)
 	}
-	return article, nil
+	return updated, nil
 }
 
-func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (common.ArticleResponse, error) {
-	response, err := s.repository.FindBySlug(ctx, slug)
+func (s *ArticleService) Delete(ctx context.Context, id int64) error {
+	err := s.repository.Delete(ctx, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return common.ArticleResponse{}, ErrArticleNotFound
+			return ErrArticleNotFound
 		}
-		return common.ArticleResponse{}, fmt.Errorf("find published article %q: %w", slug, err)
+		return fmt.Errorf("delete article %d: %w", id, err)
 	}
-	return response, nil
+	return nil
 }
 
 func (s *ArticleService) GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {

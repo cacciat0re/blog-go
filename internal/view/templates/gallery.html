@@ -18,7 +18,7 @@
       {{if .Empty}}
       {{template "empty" "暂无图片。"}}
       {{else}}
-      {{/* 每个画面保持自己的比例并填满格子。网格是唯一的装饰，图片承载这个页面。 */}}
+      {{/* Each frame keeps its own ratio and fills the cell. The grid is the only decoration; the pictures carry the page. */}}
       <div class="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {{range .Pictures}}
         <figure class="m-0 flex flex-col gap-2">

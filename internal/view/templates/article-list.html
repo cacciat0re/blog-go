@@ -15,7 +15,7 @@
         <p class="text-meta text-ink-faint">显示 {{.Shown}} 篇，共 {{.Total}} 篇</p>
       </div>
 
-      {{/* 筛选是普通 GET 表单加链接：每个状态都有可被爬虫跟踪的地址，不依赖脚本。 */}}
+      {{/* Filters are a plain GET form plus links: every state has a crawlable address, no scripts involved. */}}
       <form class="mb-6 flex flex-wrap items-end gap-3 print:hidden" method="get" action="/articles">
         <label class="flex max-w-[32rem] flex-[1_1_18rem] flex-col gap-1.5">
           <span class="text-xs text-ink-faint">搜索</span>

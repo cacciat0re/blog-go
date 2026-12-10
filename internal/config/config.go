@@ -31,6 +31,9 @@ type CORSConfig struct {
 	AllowedOrigins []string `yaml:"allowed_origins"`
 }
 
+type MinIOConfig struct {
+}
+
 func Load(path string) (Configs, error) {
 	var cfg Configs
 	if err := configor.Load(&cfg, path); err != nil {

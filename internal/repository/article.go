@@ -18,8 +18,8 @@ var ErrNotFound = errors.New("record not found")
 type IArticleRepository interface {
 	List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error)
 	Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error)
-	FindByID(ctx context.Context, id int64) (model.Article, error)
-	FindBySlug(ctx context.Context, slug string) (common.ArticleResponse, error)
+	Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error)
+	Delete(ctx context.Context, id int64) error
 	FindPublished(ctx context.Context, query common.ArticleListRequest) ([]common.ArticleListItemResponse, int64, error)
 	FindPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
@@ -34,8 +34,9 @@ func NewArticleRepository(db *gorm.DB) *ArticleRepository {
 	return &ArticleRepository{db: db}
 }
 
-// listQuery 构建列表的共享 FROM/WHERE 条件。Count 和 Scan 各自调用一次，
-// 不能复用同一个语句——Count 会改写它。
+// listQuery builds the shared FROM/WHERE conditions of the admin list. Count
+// and Scan each call it once: the same statement must not be reused because
+// Count rewrites it.
 func (r *ArticleRepository) listQuery(ctx context.Context, keyword, status string) *gorm.DB {
 	db := r.db.WithContext(ctx).Model(&model.Article{}).Table("articles")
 	if keyword != "" {
@@ -85,8 +86,9 @@ func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsert
 	return article, nil
 }
 
-// attachTags 把请求里的标签写进 tags + article_tags 关联表：
-// 标签按 slug（小写）upsert，再挂到文章上，重复挂载被复合主键挡掉。
+// attachTags writes the request's tags into the tags + article_tags link
+// tables: each tag is upserted by slug (lowercased) and then linked to the
+// article; duplicate links are rejected by the composite primary key.
 func (r *ArticleRepository) attachTags(ctx context.Context, articleID int64, tags []string) error {
 	for _, tag := range tags {
 		tag = strings.TrimSpace(tag)
@@ -112,35 +114,52 @@ func (r *ArticleRepository) attachTags(ctx context.Context, articleID int64, tag
 	return nil
 }
 
-func (r *ArticleRepository) FindByID(ctx context.Context, id int64) (model.Article, error) {
+// Update writes the request fields onto the article with the given id and
+// replaces its tag links.
+func (r *ArticleRepository) Update(ctx context.Context, id int64, req *model.ArticleUpsertReq) (model.Article, error) {
 	var article model.Article
-	err := r.db.WithContext(ctx).
-		Where("id = ?", id).
-		First(&article).Error
+	err := r.db.WithContext(ctx).Where("id = ?", id).First(&article).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return model.Article{}, ErrNotFound
 	}
-	return article, err
+	if err != nil {
+		return model.Article{}, err
+	}
+
+	article.Slug = req.Slug
+	article.Status = req.Status
+	article.Title = req.Title
+	article.Summary = req.Summary
+	article.MarkdownContent = req.MarkdownContent
+	article.HTMLContent = req.HTMLContent
+	article.CategoryID = req.CategoryID
+	if err := r.db.WithContext(ctx).Omit("Category").Save(&article).Error; err != nil {
+		return model.Article{}, err
+	}
+
+	if err := r.db.WithContext(ctx).Exec(`DELETE FROM article_tags WHERE article_id = ?`, article.ID).Error; err != nil {
+		return model.Article{}, fmt.Errorf("unlink tags of article %d: %w", article.ID, err)
+	}
+	if err := r.attachTags(ctx, article.ID, req.Tags); err != nil {
+		return model.Article{}, err
+	}
+	return article, nil
 }
 
-func (r *ArticleRepository) FindBySlug(ctx context.Context, slug string) (common.ArticleResponse, error) {
-	var response common.ArticleResponse
-	result := r.db.WithContext(ctx).
-		Table("articles").
-		Select(`slug,
-			title,
-			summary,
-			html_content AS content,
-			updated_at`).
-		Where("status = ? AND slug = ?", model.ArticleStatusPublished, slug).
-		Scan(&response)
+// Delete removes an article together with its tag links.
+func (r *ArticleRepository) Delete(ctx context.Context, id int64) error {
+	if err := r.db.WithContext(ctx).Exec(`DELETE FROM article_tags WHERE article_id = ?`, id).Error; err != nil {
+		return fmt.Errorf("unlink tags of article %d: %w", id, err)
+	}
+
+	result := r.db.WithContext(ctx).Delete(&model.Article{}, id)
 	if result.Error != nil {
-		return common.ArticleResponse{}, result.Error
+		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return common.ArticleResponse{}, ErrNotFound
+		return ErrNotFound
 	}
-	return response, nil
+	return nil
 }
 
 type articleDetailRow struct {

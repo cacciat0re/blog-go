@@ -24,8 +24,9 @@ type Article struct {
 	UpdatedAt       time.Time `json:"updated_at" gorm:"column:updated_at;not null"`
 }
 
-// 注意：tags 不存在 articles 表的列里，真实结构是 tags + article_tags
-// 两张关联表（见 migrations/000002）。请求里的 Tags 只进关联表。
+// Note: tags are not a column of the articles table. They live in the two
+// link tables tags + article_tags (see migrations/000002). The Tags field of a
+// request only feeds the link tables.
 
 type ArticleSummary struct {
 	ID        int64     `json:"id"`

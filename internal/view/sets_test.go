@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// 验证每套页面模板都能完整渲染出文档外壳。
-// init 在包加载时已保证模板解析成功，这里保证执行也不出错。
+// Verifies every page template set renders a complete document shell.
+// init already guarantees parsing succeeds at package load; this guarantees
+// execution does not fail either.
 func TestSetsRender(t *testing.T) {
 	for name := range pageFiles {
 		var buf bytes.Buffer

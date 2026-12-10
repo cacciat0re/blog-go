@@ -1,9 +1,11 @@
-// Package view 持有站点的模板和静态资源。
+// Package view holds the site's templates and static assets.
 //
-// 它只做两件事，没有渲染抽象：启动时把每个页面解析成一套独立的原始
-// html/template 模板集；把嵌入的静态资源按模板里引用的地址发布出去。
-// 页面文件本身就是完整文档（自己的 <head> 元信息自己写），partials 是
-// 唯一共享物，所以每个页面需要独立的一套模板。
+// It does exactly two things, with no rendering abstraction: at startup it
+// parses each page into its own plain html/template set; it serves the
+// embedded static assets under the addresses the templates reference. Each
+// page file is a complete document on its own (it writes its own <head>
+// metadata) and the partials are the only shared pieces, so every page needs
+// its own template set.
 package view
 
 import (
@@ -14,7 +16,7 @@ import (
 	"net/http"
 )
 
-// 页面名。handler 只用这个名字，不需要知道背后的文件。
+// Page names. Handlers use only these names and never the files behind them.
 const (
 	HomeView          = "home"
 	ArticleListView   = "article-list"
@@ -24,7 +26,7 @@ const (
 	ErrorView         = "error"
 )
 
-// pageFiles 把页面名映射到页面文件。加新页面 = 这里登记一行。
+// pageFiles maps a page name to its page file. Adding a page = one row here.
 var pageFiles = map[string]string{
 	HomeView:          "home.html",
 	ArticleListView:   "article-list.html",
@@ -37,8 +39,8 @@ var pageFiles = map[string]string{
 //go:embed templates
 var tmplFS embed.FS
 
-// sets 每个页面一套独立模板（partials + 该页面文件）。
-// 不能把多个页面塞进同一套——它们各自的文档根会互相冲突。
+// sets holds one template set per page (partials + that page file).
+// Pages must not share a set — their document roots would conflict.
 var sets = map[string]*template.Template{}
 
 func init() {
@@ -50,9 +52,9 @@ func init() {
 	}
 }
 
-// Execute 把一个页面渲染到 w。data 就是页面模板直接使用的数据，没有包装。
-// 如果 w 是 http.ResponseWriter（正常情况都是），顺手把 Content-Type 定死，
-// 不依赖浏览器的嗅探。
+// Execute renders a page to w. data is what the page template consumes
+// directly, with no wrapper. When w is an http.ResponseWriter (the normal
+// case), the Content-Type is pinned instead of relying on browser sniffing.
 func Execute(w io.Writer, name string, data any) error {
 	if rw, ok := w.(http.ResponseWriter); ok {
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")

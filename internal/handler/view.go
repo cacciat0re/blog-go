@@ -1,8 +1,10 @@
 package handler
 
-// 公开页面（HTML 视图）的 handler。API 见 api_*.go。
+// Handlers for the public HTML pages. The admin JSON API lives in
+// article.go.
 //
-// 风格对齐 email-server-go：一切就地解析、就地构造，不做函数封装。
+// Style follows email-server-go: everything is parsed and built in place, no
+// wrapping helpers.
 
 import (
 	"errors"
@@ -22,9 +24,9 @@ import (
 )
 
 const (
-	homeLatest       = 6  // 首页最新文章数：两行三卡
-	articleListLimit = 10 // 文章列表每页条数
-	galleryLimit     = 12 // 画廊每页图片数
+	homeLatest       = 6  // latest articles on the home page: two rows of three cards
+	articleListLimit = 10 // articles per list page
+	galleryLimit     = 12 // pictures per gallery page
 )
 
 type ViewHandler struct {
@@ -105,7 +107,7 @@ func (h *ViewHandler) ArticleListView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 分类筛选条。
+	// Category filter bar.
 	filters := []map[string]any{{
 		"Label":  "全部",
 		"Href":   listURL(1, key, "", tag),
@@ -123,7 +125,7 @@ func (h *ViewHandler) ArticleListView(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 按创建月份分组。行里的分类和标签带上筛选参数。
+	// Group by creation month. Categories and tags in a row keep the filter parameters.
 	var groups []map[string]any
 	for i, item := range result.Content {
 		label := item.CreatedAt.Format("2006年01月")
@@ -163,7 +165,7 @@ func (h *ViewHandler) ArticleListView(w http.ResponseWriter, r *http.Request) {
 		groups[len(groups)-1]["Items"] = rows
 	}
 
-	// 分页窗口：当前页前后各 2 页。
+	// Pagination window: two pages on each side of the current one.
 	var pagination map[string]any
 	if result.TotalPages > 1 {
 		pagination = map[string]any{"Page": page, "TotalPages": result.TotalPages}
@@ -230,7 +232,7 @@ func (h *ViewHandler) ArticleDetailView(w http.ResponseWriter, r *http.Request) 
 	data := map[string]any{
 		"Title":          detail.Title,
 		"Summary":        detail.Summary,
-		"Content":        template.HTML(detail.Content), // 管理端渲染的 HTML，全站唯一免转义值
+		"Content":        template.HTML(detail.Content), // HTML rendered by the admin side, the only unescaped value on the site
 		"DateISO":        detail.CreatedAt.UTC().Format(time.RFC3339),
 		"DateDisplay":    detail.CreatedAt.Format("2006年01月02日"),
 		"UpdatedISO":     detail.UpdatedAt.UTC().Format(time.RFC3339),
@@ -322,12 +324,13 @@ func (h *ViewHandler) GalleryView(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// NotFound 是全站 404。
+// NotFound is the site-wide 404.
 func (h *ViewHandler) NotFound(w http.ResponseWriter, r *http.Request) {
 	h.errorView(w, http.StatusNotFound)
 }
 
-// errorView 渲染错误页；页面本身渲染失败时退回纯文本状态行。
+// errorView renders the error page; if rendering the page itself fails it
+// falls back to a plain-text status line.
 func (h *ViewHandler) errorView(w http.ResponseWriter, status int) {
 	title, message := "出错了", "请求无法处理。"
 	if status == http.StatusNotFound {
@@ -347,7 +350,8 @@ func (h *ViewHandler) errorView(w http.ResponseWriter, status int) {
 	}
 }
 
-// listURL 生成保留筛选条件（key/category/tag）的文章列表地址。
+// listURL builds an article list URL that keeps the filter parameters
+// (key/category/tag).
 func listURL(page int, key, category, tag string) string {
 	values := url.Values{}
 	if key != "" {

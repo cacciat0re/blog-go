@@ -1,16 +1,18 @@
-// Package common 是各层共享的纯数据类型：API 请求/响应的 DTO。
-// 它没有任何逻辑，也不依赖其他内部包。
+// Package common holds the plain data types shared by all layers: DTOs for
+// API requests and responses. It carries no logic and depends on no other
+// internal package.
 package common
 
 import "time"
 
-// 文章列表的分页约束。
+// Pagination constraints for the article list.
 const (
 	DefaultArticleListLimit = 10
 	MaxArticleListLimit     = 50
 )
 
-// ArticleListRequest 是公开文章列表的查询条件，来自 URL 查询参数。
+// ArticleListRequest is the query for the public article list, filled from
+// URL query parameters.
 type ArticleListRequest struct {
 	Key        string `json:"key"`
 	Category   string `json:"category"`
@@ -20,31 +22,22 @@ type ArticleListRequest struct {
 	Offset     int    `json:"offset"`
 }
 
-// ArticleResponse 是一篇文章的公开摘要（按 slug 取）。
-type ArticleResponse struct {
-	Slug      string    `json:"slug"`
-	Title     string    `json:"title"`
-	Summary   string    `json:"summary"`
-	Content   string    `json:"content"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// TagResponse 是文章/图片共用的标签。
+// TagResponse is a tag shared by articles and pictures.
 type TagResponse struct {
 	ID   int64  `json:"id"`
 	Slug string `json:"slug"`
 	Name string `json:"name"`
 }
 
-// CategoryResponse 是一个分类。
+// CategoryResponse is a single category.
 type CategoryResponse struct {
 	ID       int64  `json:"id"`
-	Slug     string  `json:"slug"`
-	Name     string  `json:"name"`
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
 	ParentID *int64 `json:"parent_id,omitempty"`
 }
 
-// ArticleListItemResponse 是文章列表里的一行。
+// ArticleListItemResponse is one row in the article list.
 type ArticleListItemResponse struct {
 	ID        int64             `json:"id"`
 	Slug      string            `json:"slug"`
@@ -57,7 +50,7 @@ type ArticleListItemResponse struct {
 	Tags      []TagResponse     `json:"tags"`
 }
 
-// ArticleDetailResponse 是一篇文章的公开详情。
+// ArticleDetailResponse is the public detail of a single article.
 type ArticleDetailResponse struct {
 	ID        int64             `json:"id"`
 	Slug      string            `json:"slug"`
@@ -71,15 +64,7 @@ type ArticleDetailResponse struct {
 	Tags      []TagResponse     `json:"tags"`
 }
 
-// CategoryTreeNode 是分类树的一个节点，按父分类嵌套一层。
-type CategoryTreeNode struct {
-	ID       int64              `json:"id"`
-	Name     string             `json:"name"`
-	Slug     string             `json:"slug"`
-	Children []CategoryTreeNode `json:"children,omitempty"`
-}
-
-// PictureResponse 是画廊里的一张图片。
+// PictureResponse is one picture in the gallery.
 type PictureResponse struct {
 	ID               int64         `json:"id"`
 	Filename         string        `json:"filename"`

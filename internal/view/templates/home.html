@@ -22,7 +22,7 @@
       </div>
 
       {{if .Articles}}
-      {{/* 3×2 卡片网格。容器画上边和左边线，每张卡画自己的右边和下边线，细线不会叠成粗线。 */}}
+      {{/* 3x2 card grid. The container draws the top and left rules, each card its own right and bottom rules, so thin lines never stack into thick ones. */}}
       <div class="mt-8 grid grid-cols-1 border-t border-l border-rule sm:grid-cols-2 lg:grid-cols-3">
         {{range .Articles}}
         {{template "article-card" .}}

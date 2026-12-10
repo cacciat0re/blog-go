@@ -10,7 +10,6 @@ import (
 
 type ICategoryRepository interface {
 	FindAll(ctx context.Context) ([]common.CategoryResponse, error)
-	FindBySlug(ctx context.Context, slug string) (common.CategoryResponse, error)
 }
 
 type CategoryRepository struct {
@@ -31,20 +30,4 @@ func (r *CategoryRepository) FindAll(ctx context.Context) ([]common.CategoryResp
 		Order("c.id ASC").
 		Scan(&items).Error
 	return items, err
-}
-
-func (r *CategoryRepository) FindBySlug(ctx context.Context, slug string) (common.CategoryResponse, error) {
-	var item common.CategoryResponse
-	result := r.db.WithContext(ctx).
-		Table("categories AS c").
-		Select("c.id, c.slug, c.name, c.parent_id").
-		Where("c.slug = ?", slug).
-		Scan(&item)
-	if result.Error != nil {
-		return common.CategoryResponse{}, result.Error
-	}
-	if result.RowsAffected == 0 {
-		return common.CategoryResponse{}, ErrNotFound
-	}
-	return item, nil
 }
