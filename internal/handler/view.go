@@ -154,9 +154,9 @@ func (h *ViewHandler) ArticleListView(w http.ResponseWriter, r *http.Request) {
 		var tags []map[string]any
 		for _, t := range item.Tags {
 			tags = append(tags, map[string]any{
-				"Label":  t.Name,
-				"Href":   listURL(1, "", "", t.Slug),
-				"Active": t.Slug == tag,
+				"Label":  t,
+				"Href":   listURL(1, "", "", t),
+				"Active": t == tag,
 			})
 		}
 		row["Tags"] = tags
@@ -226,7 +226,7 @@ func (h *ViewHandler) ArticleDetailView(w http.ResponseWriter, r *http.Request) 
 
 	var tags []map[string]any
 	for _, t := range detail.Tags {
-		tags = append(tags, map[string]any{"Label": t.Name, "Href": listURL(1, "", "", t.Slug)})
+		tags = append(tags, map[string]any{"Label": t, "Href": listURL(1, "", "", t)})
 	}
 
 	data := map[string]any{
@@ -271,17 +271,12 @@ func (h *ViewHandler) GalleryView(w http.ResponseWriter, r *http.Request) {
 		item := map[string]any{
 			"URL":       p.URL,
 			"Thumbnail": p.ThumbnailURL,
-			"Alt":       p.Alt,
+			"DateISO":   p.CreatedAt.UTC().Format(time.RFC3339),
+			"DateShow":  p.CreatedAt.Format("2006年01月02日"),
 		}
-		if t, err := time.Parse(time.RFC3339, p.CreatedAt); err == nil {
-			item["DateISO"] = t.UTC().Format(time.RFC3339)
-			item["DateShow"] = t.Format("2006年01月02日")
+		if p.Alt != nil {
+			item["Alt"] = *p.Alt
 		}
-		var tags []map[string]any
-		for _, t := range p.Tags {
-			tags = append(tags, map[string]any{"Label": t.Name})
-		}
-		item["Tags"] = tags
 		pictures = append(pictures, item)
 	}
 

@@ -2,17 +2,22 @@ package repository
 
 import (
 	"context"
-	"time"
+	"errors"
 
 	"gorm.io/gorm"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
+	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
 )
 
 type IPictureRepository interface {
 	// FindGallery returns the pictures flagged for the public gallery, newest
-	// first, with their tags.
-	FindGallery(ctx context.Context, limit, offset int) ([]common.PictureResponse, int64, error)
+	// first.
+	FindGallery(ctx context.Context, limit, offset int) ([]model.Picture, int64, error)
+	List(ctx context.Context, page, size int, sortBy, sortDir string) ([]model.Picture, int64, error)
+	FindByID(ctx context.Context, id int64) (model.Picture, error)
+	Create(ctx context.Context, picture *model.Picture) error
+	Update(ctx context.Context, id int64, req *model.PictureUpdateReq) (model.Picture, error)
+	Delete(ctx context.Context, id int64) error
 }
 
 type PictureRepository struct {
@@ -25,108 +30,109 @@ func NewPictureRepository(db *gorm.DB) *PictureRepository {
 	return &PictureRepository{db: db}
 }
 
-type pictureRow struct {
-	ID               int64
-	Filename         string
-	OriginalFilename string
-	MimeType         string
-	Size             int64
-	URL              string
-	ThumbnailURL     *string
-	Alt              *string
-	ShowInGallery    bool
-	CreatedAt        time.Time
+// galleryQuery builds the shared FROM/WHERE conditions of the public gallery.
+// Count and Find each call it once: the same statement must not be reused
+// because Count rewrites it.
+func (r *PictureRepository) galleryQuery(ctx context.Context) *gorm.DB {
+	return r.db.WithContext(ctx).Model(&model.Picture{}).Where("show_in_gallery = ?", true)
 }
 
-func (r *PictureRepository) FindGallery(ctx context.Context, limit, offset int) ([]common.PictureResponse, int64, error) {
-	query := r.db.WithContext(ctx).
-		Table("pictures").
-		Where("show_in_gallery = TRUE")
-
+func (r *PictureRepository) FindGallery(ctx context.Context, limit, offset int) ([]model.Picture, int64, error) {
 	var total int64
-	if err := query.Count(&total).Error; err != nil {
+	if err := r.galleryQuery(ctx).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	var rows []pictureRow
-	if err := query.
-		Select("id, filename, original_filename, mime_type, size, url, thumbnail_url, alt, show_in_gallery, created_at").
+	var pictures []model.Picture
+	if err := r.galleryQuery(ctx).
 		Order("created_at DESC").
 		Order("id DESC").
-		Limit(limit).
 		Offset(offset).
-		Scan(&rows).Error; err != nil {
+		Limit(limit).
+		Find(&pictures).Error; err != nil {
 		return nil, 0, err
 	}
-
-	items := make([]common.PictureResponse, 0, len(rows))
-	for _, row := range rows {
-		item := common.PictureResponse{
-			ID:               row.ID,
-			Filename:         row.Filename,
-			OriginalFilename: row.OriginalFilename,
-			MimeType:         row.MimeType,
-			Size:             row.Size,
-			URL:              row.URL,
-			ShowInGallery:    row.ShowInGallery,
-			Tags:             []common.TagResponse{},
-			CreatedAt:        row.CreatedAt.UTC().Format(time.RFC3339),
-		}
-		if row.ThumbnailURL != nil {
-			item.ThumbnailURL = *row.ThumbnailURL
-		}
-		if row.Alt != nil {
-			item.Alt = *row.Alt
-		}
-		items = append(items, item)
-	}
-	if len(items) == 0 {
-		return items, total, nil
-	}
-
-	ids := make([]int64, 0, len(items))
-	for _, item := range items {
-		ids = append(ids, item.ID)
-	}
-	tagsByPicture, err := r.findTagsByPictureIDs(ctx, ids)
-	if err != nil {
-		return nil, 0, err
-	}
-	for i := range items {
-		if tags := tagsByPicture[items[i].ID]; tags != nil {
-			items[i].Tags = tags
-		}
-	}
-	return items, total, nil
+	return pictures, total, nil
 }
 
-func (r *PictureRepository) findTagsByPictureIDs(ctx context.Context, pictureIDs []int64) (map[int64][]common.TagResponse, error) {
-	type tagRow struct {
-		PictureID int64
-		ID        int64
-		Slug      string
-		Name      string
+// pictureSortColumns whitelists the admin list sort keys so ORDER BY is never
+// built from raw input.
+var pictureSortColumns = map[string]string{
+	"createdAt": "created_at",
+	"id":        "id",
+}
+
+func (r *PictureRepository) List(ctx context.Context, page, size int, sortBy, sortDir string) ([]model.Picture, int64, error) {
+	query := func() *gorm.DB { return r.db.WithContext(ctx).Model(&model.Picture{}) }
+
+	var total int64
+	if err := query().Count(&total).Error; err != nil {
+		return nil, 0, err
 	}
 
-	var rows []tagRow
-	err := r.db.WithContext(ctx).
-		Table("picture_tags AS pt").
-		Select("pt.picture_id, t.id, t.slug, t.name").
-		Joins("JOIN tags AS t ON t.id = pt.tag_id").
-		Where("pt.picture_id IN ?", pictureIDs).
-		Order("t.name ASC").
-		Scan(&rows).Error
+	column, ok := pictureSortColumns[sortBy]
+	if !ok {
+		column = "created_at"
+	}
+	direction := "DESC"
+	if sortDir == "asc" {
+		direction = "ASC"
+	}
+
+	var pictures []model.Picture
+	if err := query().
+		Order(column + " " + direction).
+		Order("id DESC").
+		Offset((page - 1) * size).
+		Limit(size).
+		Find(&pictures).Error; err != nil {
+		return nil, 0, err
+	}
+	return pictures, total, nil
+}
+
+func (r *PictureRepository) FindByID(ctx context.Context, id int64) (model.Picture, error) {
+	var picture model.Picture
+	err := r.db.WithContext(ctx).First(&picture, id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.Picture{}, ErrNotFound
+	}
 	if err != nil {
-		return nil, err
+		return model.Picture{}, err
+	}
+	return picture, nil
+}
+
+func (r *PictureRepository) Create(ctx context.Context, picture *model.Picture) error {
+	return r.db.WithContext(ctx).Create(picture).Error
+}
+
+// Update patches only the fields present in the request; nil means untouched.
+func (r *PictureRepository) Update(ctx context.Context, id int64, req *model.PictureUpdateReq) (model.Picture, error) {
+	picture, err := r.FindByID(ctx, id)
+	if err != nil {
+		return model.Picture{}, err
 	}
 
-	result := make(map[int64][]common.TagResponse, len(pictureIDs))
-	for _, row := range rows {
-		result[row.PictureID] = append(result[row.PictureID], common.TagResponse{
-			ID:   row.ID,
-			Slug: row.Slug,
-			Name: row.Name,
-		})
+	if req.Alt != nil {
+		picture.Alt = req.Alt
 	}
-	return result, nil
+	if req.ShowInGallery != nil {
+		picture.ShowInGallery = *req.ShowInGallery
+	}
+	if err := r.db.WithContext(ctx).Save(&picture).Error; err != nil {
+		return model.Picture{}, err
+	}
+	return picture, nil
+}
+
+func (r *PictureRepository) Delete(ctx context.Context, id int64) error {
+	result := r.db.WithContext(ctx).Delete(&model.Picture{}, id)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

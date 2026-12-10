@@ -14,3 +14,11 @@ cors:
     - http://localhost:5174
     - https://blog.arorms.cn
     - https://blog-admin.arorms.cn
+
+minio:
+  endpoint: https://minio.arorms.cn
+  bucket: blog-oss
+  access_key:
+  secret_key:
+  region:
+  secure: true

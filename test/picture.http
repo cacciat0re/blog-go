@@ -1,0 +1,64 @@
+### List pictures (default pagination)
+GET {{baseUrl}}/api/pictures
+Accept: application/json
+
+### List pictures with sort
+GET {{baseUrl}}/api/pictures?page=1&size=10&sortBy=createdAt&sortDir=desc
+Accept: application/json
+
+### Get picture by id
+GET {{baseUrl}}/api/pictures/1
+Accept: application/json
+
+### Get picture that does not exist (expect 404)
+GET {{baseUrl}}/api/pictures/999999
+Accept: application/json
+
+### Upload picture
+POST {{baseUrl}}/api/pictures/upload
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+Accept: application/json
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="test.png"
+Content-Type: image/png
+
+< ./assets/test.png
+--WebAppBoundary
+Content-Disposition: form-data; name="alt"
+
+一张测试图片
+--WebAppBoundary
+Content-Disposition: form-data; name="showInGallery"
+
+true
+--WebAppBoundary--
+
+### Update picture metadata
+PUT {{baseUrl}}/api/pictures/1
+Content-Type: application/json
+Accept: application/json
+
+{
+  "alt": "更新后的替代文本",
+  "show_in_gallery": true
+}
+
+### Update picture that does not exist (expect 404)
+PUT {{baseUrl}}/api/pictures/999999
+Content-Type: application/json
+Accept: application/json
+
+{
+  "alt": "x"
+}
+
+### Delete picture
+DELETE {{baseUrl}}/api/pictures/1
+
+### Delete picture that does not exist (expect 404)
+DELETE {{baseUrl}}/api/pictures/999999
+
+### Public gallery page
+GET {{baseUrl}}/gallery
+Accept: text/html

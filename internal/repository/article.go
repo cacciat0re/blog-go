@@ -3,10 +3,10 @@ package repository
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
@@ -76,46 +76,15 @@ func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsert
 		MarkdownContent: req.MarkdownContent,
 		HTMLContent:     req.HTMLContent,
 		CategoryID:      req.CategoryID,
+		Tags:            req.Tags,
 	}
 	if err := r.db.WithContext(ctx).Omit("Category").Create(&article).Error; err != nil {
-		return model.Article{}, err
-	}
-	if err := r.attachTags(ctx, article.ID, req.Tags); err != nil {
 		return model.Article{}, err
 	}
 	return article, nil
 }
 
-// attachTags writes the request's tags into the tags + article_tags link
-// tables: each tag is upserted by slug (lowercased) and then linked to the
-// article; duplicate links are rejected by the composite primary key.
-func (r *ArticleRepository) attachTags(ctx context.Context, articleID int64, tags []string) error {
-	for _, tag := range tags {
-		tag = strings.TrimSpace(tag)
-		if tag == "" {
-			continue
-		}
 
-		var tagID int64
-		err := r.db.WithContext(ctx).Raw(`
-			INSERT INTO tags (slug, name) VALUES (lower(?), ?)
-			ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name
-			RETURNING id`, tag, tag).Scan(&tagID).Error
-		if err != nil {
-			return fmt.Errorf("upsert tag %q: %w", tag, err)
-		}
-
-		if err := r.db.WithContext(ctx).Exec(
-			`INSERT INTO article_tags (article_id, tag_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
-			articleID, tagID).Error; err != nil {
-			return fmt.Errorf("link tag %q to article %d: %w", tag, articleID, err)
-		}
-	}
-	return nil
-}
-
-// Update writes the request fields onto the article with the given id and
-// replaces its tag links.
 func (r *ArticleRepository) Update(ctx context.Context, id int64, req *model.ArticleUpsertReq) (model.Article, error) {
 	var article model.Article
 	err := r.db.WithContext(ctx).Where("id = ?", id).First(&article).Error
@@ -133,25 +102,15 @@ func (r *ArticleRepository) Update(ctx context.Context, id int64, req *model.Art
 	article.MarkdownContent = req.MarkdownContent
 	article.HTMLContent = req.HTMLContent
 	article.CategoryID = req.CategoryID
+	article.Tags = req.Tags
 	if err := r.db.WithContext(ctx).Omit("Category").Save(&article).Error; err != nil {
-		return model.Article{}, err
-	}
-
-	if err := r.db.WithContext(ctx).Exec(`DELETE FROM article_tags WHERE article_id = ?`, article.ID).Error; err != nil {
-		return model.Article{}, fmt.Errorf("unlink tags of article %d: %w", article.ID, err)
-	}
-	if err := r.attachTags(ctx, article.ID, req.Tags); err != nil {
 		return model.Article{}, err
 	}
 	return article, nil
 }
 
-// Delete removes an article together with its tag links.
+// Delete removes the article with the given id.
 func (r *ArticleRepository) Delete(ctx context.Context, id int64) error {
-	if err := r.db.WithContext(ctx).Exec(`DELETE FROM article_tags WHERE article_id = ?`, id).Error; err != nil {
-		return fmt.Errorf("unlink tags of article %d: %w", id, err)
-	}
-
 	result := r.db.WithContext(ctx).Delete(&model.Article{}, id)
 	if result.Error != nil {
 		return result.Error
@@ -169,6 +128,7 @@ type articleDetailRow struct {
 	Summary          string
 	Content          string
 	Status           string
+	Tags             pq.StringArray `gorm:"type:text[]"`
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	CategoryID       *int64
@@ -189,6 +149,7 @@ func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string
 			articles.title,
 			articles.summary,
 			articles.html_content AS content,
+			articles.tags,
 			articles.created_at,
 			articles.updated_at,
 			c.id AS category_id,
@@ -205,11 +166,6 @@ func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string
 		return common.ArticleDetailResponse{}, ErrNotFound
 	}
 
-	tagsByArticle, err := r.findTagsByArticleIDs(ctx, []int64{row.ID})
-	if err != nil {
-		return common.ArticleDetailResponse{}, err
-	}
-
 	response := common.ArticleDetailResponse{
 		ID:        row.ID,
 		Slug:      row.Slug,
@@ -219,10 +175,10 @@ func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string
 		Status:    row.Status,
 		CreatedAt: row.CreatedAt,
 		UpdatedAt: row.UpdatedAt,
-		Tags:      tagsByArticle[row.ID],
+		Tags:      row.Tags,
 	}
 	if response.Tags == nil {
-		response.Tags = []common.TagResponse{}
+		response.Tags = []string{}
 	}
 	if row.CategoryID != nil {
 		category := &common.CategoryResponse{ParentID: row.CategoryParentID}
@@ -243,6 +199,7 @@ type articleListRow struct {
 	Title            string
 	Summary          string
 	Status           string
+	Tags             pq.StringArray `gorm:"type:text[]"`
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	CategoryID       *int64
@@ -271,10 +228,7 @@ func (r *ArticleRepository) publishedArticlesQuery(ctx context.Context, query co
 		db = db.Where("articles.category_id = ?", *query.CategoryID)
 	}
 	if query.Tag != "" {
-		db = db.Where(`EXISTS (
-			SELECT 1 FROM article_tags AS art
-			JOIN tags AS t ON t.id = art.tag_id
-			WHERE art.article_id = articles.id AND t.slug = ?)`, query.Tag)
+		db = db.Where("? = ANY(articles.tags)", query.Tag)
 	}
 	return db
 }
@@ -292,6 +246,7 @@ func (r *ArticleRepository) FindPublished(ctx context.Context, query common.Arti
 			articles.title,
 			articles.summary,
 			articles.status,
+			articles.tags,
 			articles.created_at,
 			articles.updated_at,
 			c.id AS category_id,
@@ -308,19 +263,6 @@ func (r *ArticleRepository) FindPublished(ctx context.Context, query common.Arti
 	}
 
 	items := make([]common.ArticleListItemResponse, 0, len(rows))
-	if len(rows) == 0 {
-		return items, total, nil
-	}
-
-	ids := make([]int64, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, row.ID)
-	}
-	tagsByArticle, err := r.findTagsByArticleIDs(ctx, ids)
-	if err != nil {
-		return nil, 0, err
-	}
-
 	for _, row := range rows {
 		item := common.ArticleListItemResponse{
 			ID:        row.ID,
@@ -330,10 +272,10 @@ func (r *ArticleRepository) FindPublished(ctx context.Context, query common.Arti
 			Status:    row.Status,
 			CreatedAt: row.CreatedAt,
 			UpdatedAt: row.UpdatedAt,
-			Tags:      tagsByArticle[row.ID],
+			Tags:      row.Tags,
 		}
 		if item.Tags == nil {
-			item.Tags = []common.TagResponse{}
+			item.Tags = []string{}
 		}
 		if row.CategoryID != nil {
 			category := &common.CategoryResponse{ParentID: row.CategoryParentID}
@@ -354,36 +296,4 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 func escapeLike(value string) string {
 	return likeEscaper.Replace(value)
-}
-
-func (r *ArticleRepository) findTagsByArticleIDs(ctx context.Context, articleIDs []int64) (map[int64][]common.TagResponse, error) {
-	type tagRow struct {
-		ArticleID int64
-		ID        int64
-		Slug      string
-		Name      string
-	}
-
-	var rows []tagRow
-	err := r.db.WithContext(ctx).
-		Table("article_tags AS art").
-		Select("art.article_id, t.id, t.slug, t.name").
-		Joins("JOIN tags AS t ON t.id = art.tag_id").
-		Where("art.article_id IN ?", articleIDs).
-		Order("t.name ASC").
-		Order("t.slug ASC").
-		Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-
-	result := make(map[int64][]common.TagResponse, len(articleIDs))
-	for _, row := range rows {
-		result[row.ArticleID] = append(result[row.ArticleID], common.TagResponse{
-			ID:   row.ID,
-			Slug: row.Slug,
-			Name: row.Name,
-		})
-	}
-	return result, nil
 }

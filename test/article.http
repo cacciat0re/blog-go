@@ -10,6 +10,10 @@ Accept: application/json
 GET {{baseUrl}}/api/articles?keyword=hello&status=PUBLISHED&size=20
 Accept: application/json
 
+### Public article list filtered by tag
+GET {{baseUrl}}/articles?tag=go
+Accept: text/html
+
 ### Create article
 POST {{baseUrl}}/api/articles
 Content-Type: application/json
@@ -21,7 +25,8 @@ Accept: application/json
   "title": "你好，世界",
   "summary": "示例文章",
   "markdown_content": "# 你好\n\n这是一篇示例文章。",
-  "html_content": "<h1>你好</h1><p>这是一篇示例文章。</p>"
+  "html_content": "<h1>你好</h1><p>这是一篇示例文章。</p>",
+  "tags": ["go", "postgres"]
 }
 
 ### Update article
@@ -35,7 +40,8 @@ Accept: application/json
   "title": "你好，世界（更新）",
   "summary": "示例文章，已更新",
   "markdown_content": "# 你好\n\n内容已更新。",
-  "html_content": "<h1>你好</h1><p>内容已更新。</p>"
+  "html_content": "<h1>你好</h1><p>内容已更新。</p>",
+  "tags": ["go", "gorm"]
 }
 
 ### Update article that does not exist (expect 404)

@@ -22,13 +22,6 @@ type ArticleListRequest struct {
 	Offset     int    `json:"offset"`
 }
 
-// TagResponse is a tag shared by articles and pictures.
-type TagResponse struct {
-	ID   int64  `json:"id"`
-	Slug string `json:"slug"`
-	Name string `json:"name"`
-}
-
 // CategoryResponse is a single category.
 type CategoryResponse struct {
 	ID       int64  `json:"id"`
@@ -47,7 +40,7 @@ type ArticleListItemResponse struct {
 	CreatedAt time.Time         `json:"created_at"`
 	UpdatedAt time.Time         `json:"updated_at"`
 	Category  *CategoryResponse `json:"category,omitempty"`
-	Tags      []TagResponse     `json:"tags"`
+	Tags      []string         `json:"tags"`
 }
 
 // ArticleDetailResponse is the public detail of a single article.
@@ -61,20 +54,5 @@ type ArticleDetailResponse struct {
 	CreatedAt time.Time         `json:"created_at"`
 	UpdatedAt time.Time         `json:"updated_at"`
 	Category  *CategoryResponse `json:"category,omitempty"`
-	Tags      []TagResponse     `json:"tags"`
-}
-
-// PictureResponse is one picture in the gallery.
-type PictureResponse struct {
-	ID               int64         `json:"id"`
-	Filename         string        `json:"filename"`
-	OriginalFilename string        `json:"original_filename"`
-	MimeType         string        `json:"mime_type"`
-	Size             int64         `json:"size"`
-	URL              string        `json:"url"`
-	ThumbnailURL     string        `json:"thumbnail_url,omitempty"`
-	Alt              string        `json:"alt,omitempty"`
-	ShowInGallery    bool          `json:"show_in_gallery"`
-	Tags             []TagResponse `json:"tags"`
-	CreatedAt        string        `json:"created_at"`
+	Tags      []string         `json:"tags"`
 }

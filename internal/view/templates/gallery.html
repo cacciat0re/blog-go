@@ -31,9 +31,6 @@
           </a>
           <figcaption class="flex flex-wrap items-baseline gap-3 font-mono text-xs text-ink-faint">
             {{if .DateISO}}<time datetime="{{.DateISO}}">{{.DateShow}}</time>{{end}}
-            {{range .Tags}}
-            <span class="text-ink-faint">#{{.Label}}</span>
-            {{end}}
           </figcaption>
         </figure>
         {{end}}

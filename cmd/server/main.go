@@ -13,6 +13,7 @@ import (
 	"gitlab.arorms.cn/arorms/applications/blog/internal/handler"
 	"gitlab.arorms.cn/arorms/applications/blog/internal/repository"
 	"gitlab.arorms.cn/arorms/applications/blog/internal/service"
+	"gitlab.arorms.cn/arorms/applications/blog/internal/storage"
 	"gitlab.arorms.cn/arorms/applications/blog/internal/view"
 )
 
@@ -29,13 +30,19 @@ func main() {
 		log.Fatalf("failed to connect database: %v", err)
 	}
 
+	store, err := storage.NewMinIOStore(cfg.MinIO)
+	if err != nil {
+		log.Fatalf("failed to create minio store: %v", err)
+	}
+
 	// Repositories → Services → Handlers
 	articleService := service.NewArticleService(repository.NewArticleRepository(db))
 	categoryService := service.NewCategoryService(repository.NewCategoryRepository(db))
-	pictureService := service.NewPictureService(repository.NewPictureRepository(db))
+	pictureService := service.NewPictureService(repository.NewPictureRepository(db), store, cfg.MinIO)
 
 	viewHandler := handler.NewViewHandler(articleService, categoryService, pictureService)
 	articleAPI := handler.NewArticleAPI(articleService)
+	pictureAPI := handler.NewPictureAPI(pictureService)
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -50,6 +57,7 @@ func main() {
 
 	viewHandler.RegisterRoutes(router)
 	articleAPI.RegisterRoutes(router)
+	pictureAPI.RegisterRoutes(router)
 
 	// Site-wide 404 renders the error page.
 	router.NotFound(viewHandler.NotFound)
