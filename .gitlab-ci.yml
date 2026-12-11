@@ -1,0 +1,34 @@
+workflow:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+
+variables:
+  GO_BIN:     "/usr/local/go/bin"
+  GOPROXY:    "https://goproxy.cn,direct"
+
+before_script:
+  - export PATH="$GO_BIN:$PATH"
+
+build-deploy:
+  stage: deploy
+  tags: [deploy]
+  script:
+    # Build first: if compilation fails nothing on the server changes.
+    - make build
+    - make migrate-up CONFIG=/opt/arorms/blog-go/config.yml
+
+    # Install the binary via rename so replacing a running executable works.
+    - sudo install -m 755 bin/server /opt/arorms/blog-go/server.new
+    - sudo mv /opt/arorms/blog-go/server.new /opt/arorms/blog-go/server
+
+    # Unit file, then (re)start. restart also starts a stopped unit.
+    - sudo cp etc/blog-go.service /etc/systemd/system/blog-go.service
+    - sudo systemctl daemon-reload
+    - sudo systemctl enable blog-go.service
+    - sudo systemctl restart blog-go.service
+
+    # nginx site: the backend renders pages itself, nginx only proxies.
+    - sudo cp etc/blog-go.conf /etc/nginx/sites-available/blog.conf
+    - sudo ln -sfn /etc/nginx/sites-available/blog.conf /etc/nginx/sites-enabled/blog.conf
+    - sudo nginx -t
+    - sudo systemctl reload nginx

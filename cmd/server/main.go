@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log"
 	"net/http"
@@ -22,7 +23,10 @@ import (
 func main() {
 	log.SetOutput(os.Stdout)
 
-	cfg, err := config.Load("config.yml")
+	configPath := flag.String("c", "config.yml", "config file path")
+	flag.Parse()
+
+	cfg, err := config.Load(*configPath)
 	if err != nil {
 		log.Fatalf("Failed to load config: %v", err)
 	}
