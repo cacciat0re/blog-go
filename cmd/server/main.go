@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -9,12 +10,13 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/config"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/handler"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/repository"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/service"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/storage"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/view"
+	"gitlab.arorms.cn/cacc/blog-go/internal/auth"
+	"gitlab.arorms.cn/cacc/blog-go/internal/config"
+	"gitlab.arorms.cn/cacc/blog-go/internal/handler"
+	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
+	"gitlab.arorms.cn/cacc/blog-go/internal/service"
+	"gitlab.arorms.cn/cacc/blog-go/internal/storage"
+	"gitlab.arorms.cn/cacc/blog-go/internal/view"
 )
 
 func main() {
@@ -33,6 +35,11 @@ func main() {
 	store, err := storage.NewMinIOStore(cfg.MinIO)
 	if err != nil {
 		log.Fatalf("failed to create minio store: %v", err)
+	}
+
+	verifier, err := auth.NewVerifier(context.Background(), cfg.OIDC.Issuer, cfg.OIDC.Audience)
+	if err != nil {
+		log.Fatalf("failed to create oidc verifier: %v", err)
 	}
 
 	// Repositories → Services → Handlers
@@ -56,8 +63,13 @@ func main() {
 	}))
 
 	viewHandler.RegisterRoutes(router)
-	articleAPI.RegisterRoutes(router)
-	pictureAPI.RegisterRoutes(router)
+
+	// Authorized API: the admin JSON surface; the view routes above stay public.
+	router.Group(func(r chi.Router) {
+		r.Use(auth.Middleware(verifier))
+		articleAPI.RegisterRoutes(r)
+		pictureAPI.RegisterRoutes(r)
+	})
 
 	// Site-wide 404 renders the error page.
 	router.NotFound(viewHandler.NotFound)

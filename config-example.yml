@@ -22,3 +22,7 @@ minio:
   secret_key:
   region:
   secure: true
+
+oidc:
+  issuer: https://auth.arorms.cn/realms/arorms
+  audience: blog-backend

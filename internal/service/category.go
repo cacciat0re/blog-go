@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/repository"
+	"gitlab.arorms.cn/cacc/blog-go/internal/common"
+	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
 )
 
 type ICategoryService interface {

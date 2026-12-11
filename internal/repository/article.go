@@ -6,20 +6,23 @@ import (
 	"strings"
 	"time"
 
+	"uuid"
+
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
+	"gitlab.arorms.cn/cacc/blog-go/internal/common"
+	"gitlab.arorms.cn/cacc/blog-go/internal/model"
 )
 
 var ErrNotFound = errors.New("record not found")
 
 type IArticleRepository interface {
 	List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error)
-	Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error)
+	Create(ctx context.Context, article *model.ArticleUpsertReq, authorID uuid.UUID) (model.Article, error)
 	Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error)
 	Delete(ctx context.Context, id int64) error
+	FindByID(ctx context.Context, id int64) (model.Article, error)
 	FindPublished(ctx context.Context, query common.ArticleListRequest) ([]common.ArticleListItemResponse, int64, error)
 	FindPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
@@ -67,7 +70,7 @@ func (r *ArticleRepository) List(ctx context.Context, page, size int, keyword, s
 	return summaries, total, nil
 }
 
-func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsertReq) (model.Article, error) {
+func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsertReq, authorID uuid.UUID) (model.Article, error) {
 	article := model.Article{
 		Slug:            req.Slug,
 		Status:          req.Status,
@@ -76,6 +79,7 @@ func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsert
 		MarkdownContent: req.MarkdownContent,
 		HTMLContent:     req.HTMLContent,
 		CategoryID:      req.CategoryID,
+		AuthorID:        authorID,
 		Tags:            req.Tags,
 	}
 	if err := r.db.WithContext(ctx).Omit("Category").Create(&article).Error; err != nil {
@@ -104,6 +108,19 @@ func (r *ArticleRepository) Update(ctx context.Context, id int64, req *model.Art
 	article.CategoryID = req.CategoryID
 	article.Tags = req.Tags
 	if err := r.db.WithContext(ctx).Omit("Category").Save(&article).Error; err != nil {
+		return model.Article{}, err
+	}
+	return article, nil
+}
+
+// FindByID loads one article by primary key.
+func (r *ArticleRepository) FindByID(ctx context.Context, id int64) (model.Article, error) {
+	var article model.Article
+	err := r.db.WithContext(ctx).First(&article, id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.Article{}, ErrNotFound
+	}
+	if err != nil {
 		return model.Article{}, err
 	}
 	return article, nil

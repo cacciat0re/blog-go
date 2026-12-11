@@ -9,9 +9,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/service"
+	"gitlab.arorms.cn/cacc/blog-go/internal/common"
+	"gitlab.arorms.cn/cacc/blog-go/internal/model"
+	"gitlab.arorms.cn/cacc/blog-go/internal/service"
 )
 
 // ArticleAPI is the admin JSON API. The public side serves HTML through the
@@ -28,6 +28,7 @@ func NewArticleAPI(articles service.IArticleService) *ArticleAPI {
 func (h *ArticleAPI) RegisterRoutes(r chi.Router) {
 	r.Get("/api/articles", h.List)
 	r.Post("/api/articles", h.Create)
+	r.Get("/api/articles/{id}", h.GetByID)
 	r.Put("/api/articles/{id}", h.Update)
 	r.Delete("/api/articles/{id}", h.Delete)
 }
@@ -113,6 +114,31 @@ func (h *ArticleAPI) Update(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(article); err != nil {
 		log.Printf("encode updated article %d: %v", id, err)
+	}
+}
+
+// GetByID returns one article.
+func (h *ArticleAPI) GetByID(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid article id", http.StatusBadRequest)
+		return
+	}
+
+	article, err := h.articles.GetByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, service.ErrArticleNotFound) {
+			http.Error(w, "article not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("get article %d: %v", id, err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(article); err != nil {
+		log.Printf("encode article %d: %v", id, err)
 	}
 }
 

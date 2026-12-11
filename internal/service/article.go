@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/repository"
+	"gitlab.arorms.cn/cacc/blog-go/internal/auth"
+	"gitlab.arorms.cn/cacc/blog-go/internal/common"
+	"gitlab.arorms.cn/cacc/blog-go/internal/model"
+	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
 )
 
 var ErrArticleNotFound = errors.New("article not found")
@@ -18,6 +19,7 @@ type IArticleService interface {
 	Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error)
 	Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error)
 	Delete(ctx context.Context, id int64) error
+	GetByID(ctx context.Context, id int64) (model.Article, error)
 	GetAllPublished(ctx context.Context, query common.ArticleListRequest) (model.PageResponse[common.ArticleListItemResponse], error)
 	GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
@@ -46,7 +48,8 @@ func (s *ArticleService) Create(ctx context.Context, article *model.ArticleUpser
 		article.Status = model.ArticleStatusDraft
 	}
 
-	created, err := s.repository.Create(ctx, article)
+	principal, _ := auth.PrincipalFromContext(ctx)
+	created, err := s.repository.Create(ctx, article, principal.Subject)
 	if err != nil {
 		return model.Article{}, fmt.Errorf("create article: %w", err)
 	}
@@ -78,6 +81,17 @@ func (s *ArticleService) Delete(ctx context.Context, id int64) error {
 		return fmt.Errorf("delete article %d: %w", id, err)
 	}
 	return nil
+}
+
+func (s *ArticleService) GetByID(ctx context.Context, id int64) (model.Article, error) {
+	article, err := s.repository.FindByID(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return model.Article{}, ErrArticleNotFound
+	}
+	if err != nil {
+		return model.Article{}, fmt.Errorf("get article %d: %w", id, err)
+	}
+	return article, nil
 }
 
 func (s *ArticleService) GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {

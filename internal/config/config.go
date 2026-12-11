@@ -11,6 +11,7 @@ type Configs struct {
 	DB     DatabaseConfig `yaml:"database"`
 	CORS   CORSConfig     `yaml:"cors"`
 	MinIO  MinIOConfig    `yaml:"minio"`
+	OIDC   OIDCConfig     `yaml:"oidc"`
 }
 
 type ServerConfig struct {
@@ -39,6 +40,11 @@ type MinIOConfig struct {
 	SecretKey       string `yaml:"secret_key"`
 	Region          string `yaml:"region"`
 	Secure          bool   `yaml:"secure"`
+}
+
+type OIDCConfig struct {
+	Issuer   string `yaml:"issuer" default:"https://auth.arorms.cn/realms/arorms"`
+	Audience string `yaml:"audience" default:"blog-backend"`
 }
 
 func Load(path string) (Configs, error) {

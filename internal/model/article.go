@@ -2,6 +2,7 @@ package model
 
 import (
 	"time"
+	"uuid"
 
 	"github.com/lib/pq"
 )
@@ -25,6 +26,7 @@ type Article struct {
 	CategoryID      *int64         `json:"category_id" gorm:"column:category_id;index"`
 	Category        *Category      `json:"category,omitempty" gorm:"foreignKey:CategoryID"`
 	Tags            pq.StringArray `json:"tags" gorm:"type:text[]"`
+	AuthorID        uuid.UUID      `json:"author_id" gorm:"column:author_id;"`
 	CreatedAt       time.Time      `json:"created_at" gorm:"column:created_at;not null"`
 	UpdatedAt       time.Time      `json:"updated_at" gorm:"column:updated_at;not null"`
 }
@@ -41,12 +43,12 @@ type ArticleSummary struct {
 }
 
 type ArticleUpsertReq struct {
-	Slug            string `json:"slug"`
-	Title           string `json:"title"`
-	Summary         string `json:"summary"`
-	MarkdownContent string `json:"content"`
-	HTMLContent     string `json:"html_content"`
-	Status          string `json:"status"`
-	CategoryID      *int64 `json:"category_id,omitempty"`
+	Slug            string   `json:"slug"`
+	Title           string   `json:"title"`
+	Summary         string   `json:"summary"`
+	MarkdownContent string   `json:"content"`
+	HTMLContent     string   `json:"html_content"`
+	Status          string   `json:"status"`
+	CategoryID      *int64   `json:"category_id,omitempty"`
 	Tags            []string `json:"tags"`
 }

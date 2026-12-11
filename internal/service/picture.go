@@ -12,10 +12,11 @@ import (
 	"github.com/google/uuid"
 	_ "golang.org/x/image/webp"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/config"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/repository"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/storage"
+	"gitlab.arorms.cn/cacc/blog-go/internal/auth"
+	"gitlab.arorms.cn/cacc/blog-go/internal/config"
+	"gitlab.arorms.cn/cacc/blog-go/internal/model"
+	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
+	"gitlab.arorms.cn/cacc/blog-go/internal/storage"
 )
 
 const (
@@ -151,6 +152,8 @@ func (s *PictureService) Upload(ctx context.Context, file io.ReadSeeker, origina
 		thumbnailURL = &url
 	}
 
+	principal, _ := auth.PrincipalFromContext(ctx)
+
 	picture := model.Picture{
 		Filename:         filename,
 		OriginalFilename: originalFilename,
@@ -158,6 +161,8 @@ func (s *PictureService) Upload(ctx context.Context, file io.ReadSeeker, origina
 		Size:             size,
 		URL:              s.endpoint + "/" + s.bucket + "/" + originalKey,
 		ThumbnailURL:     thumbnailURL,
+		Alt:              nil,
+		UploaderID:       principal.Subject,
 		ShowInGallery:    showInGallery,
 	}
 	if alt != "" {

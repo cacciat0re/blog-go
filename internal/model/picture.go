@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"time"
+	"uuid"
+)
 
 // Picture describes an image stored in MinIO; the database keeps only
 // metadata and the public URLs, exactly as the legacy backend did.
@@ -13,6 +16,7 @@ type Picture struct {
 	URL              string    `json:"url" gorm:"column:url;size:500;not null"`
 	ThumbnailURL     *string   `json:"thumbnail_url" gorm:"column:thumbnail_url;size:500"`
 	Alt              *string   `json:"alt" gorm:"column:alt;size:500"`
+	UploaderID       uuid.UUID `json:"uploader_id" gorm:"column:uploader_id;"`
 	ShowInGallery    bool      `json:"show_in_gallery" gorm:"column:show_in_gallery;not null;default:false"`
 	CreatedAt        time.Time `json:"created_at" gorm:"column:created_at;not null"`
 }

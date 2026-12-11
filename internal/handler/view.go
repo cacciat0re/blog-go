@@ -18,9 +18,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/common"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/service"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/view"
+	"gitlab.arorms.cn/cacc/blog-go/internal/common"
+	"gitlab.arorms.cn/cacc/blog-go/internal/service"
+	"gitlab.arorms.cn/cacc/blog-go/internal/view"
 )
 
 const (

@@ -14,8 +14,8 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5" // registers driver "pgx5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/config"
-	"gitlab.arorms.cn/arorms/applications/blog/migrations"
+	"gitlab.arorms.cn/cacc/blog-go/internal/config"
+	"gitlab.arorms.cn/cacc/blog-go/migrations"
 )
 
 const (

@@ -13,3 +13,5 @@ coverage.html
 
 .DS_Store
 .playwright-mcp/
+
+migrations/legacy_*

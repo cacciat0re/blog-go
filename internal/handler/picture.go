@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"gitlab.arorms.cn/arorms/applications/blog/internal/model"
-	"gitlab.arorms.cn/arorms/applications/blog/internal/service"
+	"gitlab.arorms.cn/cacc/blog-go/internal/model"
+	"gitlab.arorms.cn/cacc/blog-go/internal/service"
 )
 
 // PictureAPI is the admin JSON API for pictures: upload, metadata update and
