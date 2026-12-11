@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <head>
   {{template "head"}}
+  {{/* KaTeX: the body HTML was rendered by the admin side at save time and already contains KaTeX markup; this stylesheet is what makes it display as math. Fonts resolve relative to /assets/katex/. */}}
+  <link rel="stylesheet" href="/assets/katex/katex.min.css">
   <title>{{.Title}} - BLOG.CACC</title>
   <meta name="description" content="{{.Summary}}">
   {{/* Card preview info, shown when the link is shared in chat apps. */}}

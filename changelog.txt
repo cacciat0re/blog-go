@@ -1,3 +1,9 @@
+2.0.3 fix inline latex render
+
+1. link katex font css
+2. add highlight of code block
+3. center the content
+
 2.0.2 add oidc module
 
 1. refactor tags table to string array

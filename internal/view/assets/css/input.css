@@ -105,7 +105,7 @@
 */
 @layer components {
   .prose {
-    @apply max-w-[68ch] text-body leading-[1.75];
+    @apply max-w-6xl text-body leading-[1.75];
   }
 
   .prose > * + * {
@@ -166,6 +166,66 @@
 
   .prose pre code {
     @apply bg-transparent p-0;
+  }
+
+  /*
+    Syntax colours for the code blocks in the article body. The markup comes
+    from the admin side with highlight.js class names (hljs-*); only the tokens
+    get colour — keywords take the signal accent, everything else reads the
+    ink steps, so dark mode needs no rules of its own.
+  */
+  .prose .hljs-comment,
+  .prose .hljs-quote {
+    @apply text-ink-faint italic;
+  }
+
+  .prose .hljs-keyword,
+  .prose .hljs-selector-tag,
+  .prose .hljs-literal,
+  .prose .hljs-doctag,
+  .prose .hljs-name {
+    @apply text-signal;
+  }
+
+  .prose .hljs-string,
+  .prose .hljs-regexp,
+  .prose .hljs-addition {
+    @apply text-ink-muted;
+  }
+
+  .prose .hljs-number,
+  .prose .hljs-symbol,
+  .prose .hljs-bullet,
+  .prose .hljs-link,
+  .prose .hljs-meta,
+  .prose .hljs-attr,
+  .prose .hljs-attribute,
+  .prose .hljs-variable,
+  .prose .hljs-template-variable,
+  .prose .hljs-type,
+  .prose .hljs-built_in,
+  .prose .hljs-builtin-name,
+  .prose .hljs-selector-id,
+  .prose .hljs-selector-class {
+    @apply text-ink-muted;
+  }
+
+  .prose .hljs-title,
+  .prose .hljs-section,
+  .prose .hljs-title.function_ {
+    @apply text-ink font-medium;
+  }
+
+  .prose .hljs-deletion {
+    @apply text-ink-faint;
+  }
+
+  .prose .hljs-emphasis {
+    @apply italic;
+  }
+
+  .prose .hljs-strong {
+    @apply font-bold;
   }
 
   .prose img {
