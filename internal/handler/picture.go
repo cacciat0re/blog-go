@@ -13,20 +13,20 @@ import (
 	"gitlab.arorms.cn/cacc/blog-go/internal/service"
 )
 
-// PictureAPI is the admin JSON API for pictures: upload, metadata update and
+// PictureHandler is the admin JSON API for pictures: upload, metadata update and
 // delete. The public gallery is served as HTML by the view handlers.
 
 const maxUploadBodySize = 16<<20 + 1<<20 // picture limit plus form overhead
 
-type PictureAPI struct {
+type PictureHandler struct {
 	pictures service.IPictureService
 }
 
-func NewPictureAPI(pictures service.IPictureService) *PictureAPI {
-	return &PictureAPI{pictures: pictures}
+func NewPictureHandler(pictures service.IPictureService) *PictureHandler {
+	return &PictureHandler{pictures: pictures}
 }
 
-func (h *PictureAPI) RegisterRoutes(r chi.Router) {
+func (h *PictureHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/api/pictures", h.List)
 	r.Get("/api/pictures/{id}", h.GetByID)
 	r.Post("/api/pictures/upload", h.Upload)
@@ -35,7 +35,7 @@ func (h *PictureAPI) RegisterRoutes(r chi.Router) {
 }
 
 // List is the admin picture list: page/size/sortBy/sortDir query parameters.
-func (h *PictureAPI) List(w http.ResponseWriter, r *http.Request) {
+func (h *PictureHandler) List(w http.ResponseWriter, r *http.Request) {
 	values := r.URL.Query()
 
 	page, err := strconv.Atoi(values.Get("page"))
@@ -74,7 +74,7 @@ func (h *PictureAPI) List(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetByID returns one picture.
-func (h *PictureAPI) GetByID(w http.ResponseWriter, r *http.Request) {
+func (h *PictureHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid picture id", http.StatusBadRequest)
@@ -100,7 +100,7 @@ func (h *PictureAPI) GetByID(w http.ResponseWriter, r *http.Request) {
 
 // Upload stores a multipart upload: file (required), alt and showInGallery
 // (optional form fields).
-func (h *PictureAPI) Upload(w http.ResponseWriter, r *http.Request) {
+func (h *PictureHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBodySize)
 	if err := r.ParseMultipartForm(maxUploadBodySize); err != nil {
 		http.Error(w, "invalid multipart form", http.StatusBadRequest)
@@ -141,7 +141,7 @@ func (h *PictureAPI) Upload(w http.ResponseWriter, r *http.Request) {
 
 // Update patches the picture metadata from a JSON body; absent fields are
 // left untouched.
-func (h *PictureAPI) Update(w http.ResponseWriter, r *http.Request) {
+func (h *PictureHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid picture id", http.StatusBadRequest)
@@ -173,7 +173,7 @@ func (h *PictureAPI) Update(w http.ResponseWriter, r *http.Request) {
 
 // Delete removes the picture with the given id together with its stored
 // objects.
-func (h *PictureAPI) Delete(w http.ResponseWriter, r *http.Request) {
+func (h *PictureHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid picture id", http.StatusBadRequest)

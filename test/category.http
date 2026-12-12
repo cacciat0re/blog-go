@@ -1,0 +1,133 @@
+### List categories
+GET {{baseUrl}}/api/categories
+Accept: application/json
+
+### Create top-level category
+# Run the requests in order: this one stores the new id in {{topId}}.
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "dev-notes",
+  "name": "开发笔记"
+}
+
+> {%
+    client.global.set("topId", response.body.id);
+%}
+
+### Create child category
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "go",
+  "name": "Go",
+  "parent_id": {{topId}}
+}
+
+> {%
+    client.global.set("childId", response.body.id);
+%}
+
+### Create with duplicate slug (expect 409)
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "dev-notes",
+  "name": "重复slug"
+}
+
+### Create with missing parent (expect 400)
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "orphan",
+  "name": "孤儿分类",
+  "parent_id": 999999
+}
+
+### Create with empty slug (expect 400)
+POST {{baseUrl}}/api/categories
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "",
+  "name": "空slug"
+}
+
+### Get category by id
+GET {{baseUrl}}/api/categories/{{topId}}
+Accept: application/json
+
+### Get category that does not exist (expect 404)
+GET {{baseUrl}}/api/categories/999999
+Accept: application/json
+
+### Get category with invalid id (expect 400)
+GET {{baseUrl}}/api/categories/abc
+Accept: application/json
+
+### Update category name, slug unchanged (expect 200, not 409)
+PUT {{baseUrl}}/api/categories/{{childId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "go",
+  "name": "Golang",
+  "parent_id": {{topId}}
+}
+
+### Update category slug to an existing one (expect 409)
+PUT {{baseUrl}}/api/categories/{{childId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "dev-notes",
+  "name": "Golang",
+  "parent_id": {{topId}}
+}
+
+### Update category to be its own parent (expect 400)
+PUT {{baseUrl}}/api/categories/{{childId}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "go",
+  "name": "Golang",
+  "parent_id": {{childId}}
+}
+
+### Update category that does not exist (expect 404)
+PUT {{baseUrl}}/api/categories/999999
+Content-Type: application/json
+Accept: application/json
+
+{
+  "slug": "missing",
+  "name": "不存在的分类"
+}
+
+### Delete parent category, children promoted to top-level (expect 204)
+DELETE {{baseUrl}}/api/categories/{{topId}}
+
+### List again to confirm child's parent_id is gone
+GET {{baseUrl}}/api/categories
+Accept: application/json
+
+### Delete category that does not exist (expect 404)
+DELETE {{baseUrl}}/api/categories/999999
+
+### Get deleted category (expect 404)
+GET {{baseUrl}}/api/categories/{{topId}}
+Accept: application/json

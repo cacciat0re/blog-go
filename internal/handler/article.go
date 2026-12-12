@@ -14,18 +14,18 @@ import (
 	"gitlab.arorms.cn/cacc/blog-go/internal/service"
 )
 
-// ArticleAPI is the admin JSON API. The public side serves HTML through the
+// ArticleHandler is the admin JSON API. The public side serves HTML through the
 // view handlers, so these routes are the only JSON surface of the site.
 
-type ArticleAPI struct {
+type ArticleHandler struct {
 	articles service.IArticleService
 }
 
-func NewArticleAPI(articles service.IArticleService) *ArticleAPI {
-	return &ArticleAPI{articles: articles}
+func NewArticleHandler(articles service.IArticleService) *ArticleHandler {
+	return &ArticleHandler{articles: articles}
 }
 
-func (h *ArticleAPI) RegisterRoutes(r chi.Router) {
+func (h *ArticleHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/api/articles", h.List)
 	r.Post("/api/articles", h.Create)
 	r.Get("/api/articles/{id}", h.GetByID)
@@ -34,7 +34,7 @@ func (h *ArticleAPI) RegisterRoutes(r chi.Router) {
 }
 
 // List is the admin article list: page/size/keyword/status query parameters.
-func (h *ArticleAPI) List(w http.ResponseWriter, r *http.Request) {
+func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 	values := r.URL.Query()
 
 	page, err := strconv.Atoi(values.Get("page"))
@@ -65,7 +65,7 @@ func (h *ArticleAPI) List(w http.ResponseWriter, r *http.Request) {
 }
 
 // Create creates an article from a JSON body.
-func (h *ArticleAPI) Create(w http.ResponseWriter, r *http.Request) {
+func (h *ArticleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req model.ArticleUpsertReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
@@ -87,7 +87,7 @@ func (h *ArticleAPI) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 // Update replaces the article with the given id from a JSON body.
-func (h *ArticleAPI) Update(w http.ResponseWriter, r *http.Request) {
+func (h *ArticleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid article id", http.StatusBadRequest)
@@ -118,7 +118,7 @@ func (h *ArticleAPI) Update(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetByID returns one article.
-func (h *ArticleAPI) GetByID(w http.ResponseWriter, r *http.Request) {
+func (h *ArticleHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid article id", http.StatusBadRequest)
@@ -143,7 +143,7 @@ func (h *ArticleAPI) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 // Delete removes the article with the given id.
-func (h *ArticleAPI) Delete(w http.ResponseWriter, r *http.Request) {
+func (h *ArticleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid article id", http.StatusBadRequest)

@@ -8,3 +8,10 @@ type Category struct {
 	ParentID *int64    `json:"parent_id" gorm:"column:parent_id;index"`
 	Parent   *Category `json:"parent,omitempty" gorm:"foreignKey:ParentID"`
 }
+
+// CategoryUpsertReq is the admin create/update request body.
+type CategoryUpsertReq struct {
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+	ParentID *int64 `json:"parent_id,omitempty"`
+}

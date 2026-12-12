@@ -52,8 +52,9 @@ func main() {
 	pictureService := service.NewPictureService(repository.NewPictureRepository(db), store, cfg.MinIO)
 
 	viewHandler := handler.NewViewHandler(articleService, categoryService, pictureService)
-	articleAPI := handler.NewArticleAPI(articleService)
-	pictureAPI := handler.NewPictureAPI(pictureService)
+	articleHandler := handler.NewArticleHandler(articleService)
+	pictureHandler := handler.NewPictureHandler(pictureService)
+	categoryHandler := handler.NewCategoryHandler(categoryService)
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -71,8 +72,9 @@ func main() {
 	// Authorized API: the admin JSON surface; the view routes above stay public.
 	router.Group(func(r chi.Router) {
 		r.Use(auth.Middleware(verifier))
-		articleAPI.RegisterRoutes(r)
-		pictureAPI.RegisterRoutes(r)
+		articleHandler.RegisterRoutes(r)
+		pictureHandler.RegisterRoutes(r)
+		categoryHandler.RegisterRoutes(r)
 	})
 
 	// Site-wide 404 renders the error page.
