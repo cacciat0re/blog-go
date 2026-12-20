@@ -26,3 +26,8 @@ minio:
 oidc:
   issuer: https://auth.arorms.cn/realms/arorms
   audience: blog-backend
+
+cloudflare:
+  zone_id:
+  api_token:
+  host: blog.arorms.cn

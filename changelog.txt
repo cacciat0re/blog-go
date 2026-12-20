@@ -1,3 +1,9 @@
+2.0.8 add cloudflare statistics
+
+1. add cloudflare traffic entity and migration
+2. sync yesterday's cloudflare traffic daily at 00:30 UTC
+3. add country traffic API
+
 2.0.7 join category in list response
 
 1. rename handler service fields to svc / xxxSvc

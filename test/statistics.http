@@ -1,0 +1,28 @@
+### Country traffic (last 1 day)
+GET {{baseUrl}}/api/statistics/country-traffic?timeRange=1
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Country traffic (last 7 days)
+GET {{baseUrl}}/api/statistics/country-traffic?timeRange=7
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Country traffic (last 30 days)
+GET {{baseUrl}}/api/statistics/country-traffic?timeRange=30
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Missing timeRange (expect 400)
+GET {{baseUrl}}/api/statistics/country-traffic
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Invalid timeRange (expect 400)
+GET {{baseUrl}}/api/statistics/country-traffic?timeRange=2
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Without token (expect 401)
+GET {{baseUrl}}/api/statistics/country-traffic?timeRange=1
+Accept: application/json

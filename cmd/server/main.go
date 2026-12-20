@@ -8,16 +8,17 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/go-chi/cors"
 	"github.com/cacciat0re/blog-go/internal/auth"
 	"github.com/cacciat0re/blog-go/internal/config"
 	"github.com/cacciat0re/blog-go/internal/handler"
 	"github.com/cacciat0re/blog-go/internal/repository"
+	"github.com/cacciat0re/blog-go/internal/scheduler"
 	"github.com/cacciat0re/blog-go/internal/service"
 	"github.com/cacciat0re/blog-go/internal/storage"
 	"github.com/cacciat0re/blog-go/internal/view"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
 )
 
 func main() {
@@ -50,11 +51,13 @@ func main() {
 	articleService := service.NewArticleService(repository.NewArticleRepository(db))
 	categoryService := service.NewCategoryService(repository.NewCategoryRepository(db))
 	pictureService := service.NewPictureService(repository.NewPictureRepository(db), store, cfg.MinIO)
+	cloudflareStatisticsService := service.NewCloudflareStatisticsService(repository.NewCloudflareTrafficRepository(db), cfg.Cloudflare)
 
 	viewHandler := handler.NewViewHandler(articleService, categoryService, pictureService)
 	articleHandler := handler.NewArticleHandler(articleService)
 	pictureHandler := handler.NewPictureHandler(pictureService)
 	categoryHandler := handler.NewCategoryHandler(categoryService)
+	statisticsHandler := handler.NewStatisticsHandler(cloudflareStatisticsService)
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -75,6 +78,7 @@ func main() {
 		articleHandler.RegisterRoutes(r)
 		pictureHandler.RegisterRoutes(r)
 		categoryHandler.RegisterRoutes(r)
+		statisticsHandler.RegisterRoutes(r)
 	})
 
 	// Site-wide 404 renders the error page.
@@ -82,6 +86,8 @@ func main() {
 
 	// Embedded stylesheet, fonts and images.
 	router.Handle("/assets/*", http.StripPrefix("/assets/", http.FileServerFS(view.Assets())))
+
+	go scheduler.RunCloudflareStatistics(cloudflareStatisticsService)
 
 	log.Printf("Server is running on: http://localhost:%d", cfg.Server.Port)
 	if err := http.ListenAndServe(fmt.Sprintf(":%d", cfg.Server.Port), router); err != nil {

@@ -7,11 +7,12 @@ import (
 )
 
 type Configs struct {
-	Server ServerConfig   `yaml:"server"`
-	DB     DatabaseConfig `yaml:"database"`
-	CORS   CORSConfig     `yaml:"cors"`
-	MinIO  MinIOConfig    `yaml:"minio"`
-	OIDC   OIDCConfig     `yaml:"oidc"`
+	Server     ServerConfig     `yaml:"server"`
+	DB         DatabaseConfig   `yaml:"database"`
+	CORS       CORSConfig       `yaml:"cors"`
+	MinIO      MinIOConfig      `yaml:"minio"`
+	OIDC       OIDCConfig       `yaml:"oidc"`
+	Cloudflare CloudflareConfig `yaml:"cloudflare"`
 }
 
 type ServerConfig struct {
@@ -34,17 +35,23 @@ type CORSConfig struct {
 }
 
 type MinIOConfig struct {
-	Endpoint        string `yaml:"endpoint"`
-	Bucket          string `yaml:"bucket"`
-	AccessKey       string `yaml:"access_key"`
-	SecretKey       string `yaml:"secret_key"`
-	Region          string `yaml:"region"`
-	Secure          bool   `yaml:"secure"`
+	Endpoint  string `yaml:"endpoint"`
+	Bucket    string `yaml:"bucket"`
+	AccessKey string `yaml:"access_key"`
+	SecretKey string `yaml:"secret_key"`
+	Region    string `yaml:"region"`
+	Secure    bool   `yaml:"secure"`
 }
 
 type OIDCConfig struct {
 	Issuer   string `yaml:"issuer" default:"https://auth.arorms.cn/realms/arorms"`
 	Audience string `yaml:"audience" default:"blog-backend"`
+}
+
+type CloudflareConfig struct {
+	ZoneID   string `yaml:"zone_id"`
+	APIToken string `yaml:"api_token"`
+	Host     string `yaml:"host" default:"blog.arorms.cn"`
 }
 
 func Load(path string) (Configs, error) {
