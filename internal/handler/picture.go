@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/model"
-	"gitlab.arorms.cn/cacc/blog-go/internal/service"
+	"github.com/cacciat0re/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/service"
 )
 
 // PictureHandler is the admin JSON API for pictures: upload, metadata update and
@@ -19,11 +19,11 @@ import (
 const maxUploadBodySize = 16<<20 + 1<<20 // picture limit plus form overhead
 
 type PictureHandler struct {
-	pictures service.IPictureService
+	svc service.IPictureService
 }
 
-func NewPictureHandler(pictures service.IPictureService) *PictureHandler {
-	return &PictureHandler{pictures: pictures}
+func NewPictureHandler(svc service.IPictureService) *PictureHandler {
+	return &PictureHandler{svc: svc}
 }
 
 func (h *PictureHandler) RegisterRoutes(r chi.Router) {
@@ -55,7 +55,7 @@ func (h *PictureHandler) List(w http.ResponseWriter, r *http.Request) {
 		sortDir = "desc"
 	}
 
-	pictures, total, err := h.pictures.List(r.Context(), page, size, sortBy, sortDir)
+	pictures, total, err := h.svc.List(r.Context(), page, size, sortBy, sortDir)
 	if err != nil {
 		log.Printf("list pictures: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -81,7 +81,7 @@ func (h *PictureHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	picture, err := h.pictures.GetByID(r.Context(), id)
+	picture, err := h.svc.GetByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, service.ErrPictureNotFound) {
 			http.Error(w, "picture not found", http.StatusNotFound)
@@ -125,7 +125,7 @@ func (h *PictureHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		showInGallery = show
 	}
 
-	picture, err := h.pictures.Upload(r.Context(), file, header.Filename, header.Header.Get("Content-Type"), header.Size, alt, showInGallery)
+	picture, err := h.svc.Upload(r.Context(), file, header.Filename, header.Header.Get("Content-Type"), header.Size, alt, showInGallery)
 	if err != nil {
 		log.Printf("upload picture: %v", err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -154,7 +154,7 @@ func (h *PictureHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	picture, err := h.pictures.Update(r.Context(), id, &req)
+	picture, err := h.svc.Update(r.Context(), id, &req)
 	if err != nil {
 		if errors.Is(err, service.ErrPictureNotFound) {
 			http.Error(w, "picture not found", http.StatusNotFound)
@@ -180,7 +180,7 @@ func (h *PictureHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.pictures.Delete(r.Context(), id); err != nil {
+	if err := h.svc.Delete(r.Context(), id); err != nil {
 		if errors.Is(err, service.ErrPictureNotFound) {
 			http.Error(w, "picture not found", http.StatusNotFound)
 			return

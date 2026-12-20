@@ -13,8 +13,8 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5" // registers driver "pgx5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
-	"gitlab.arorms.cn/cacc/blog-go/internal/config"
-	"gitlab.arorms.cn/cacc/blog-go/migrations"
+	"github.com/cacciat0re/blog-go/internal/config"
+	"github.com/cacciat0re/blog-go/migrations"
 )
 
 type options struct {

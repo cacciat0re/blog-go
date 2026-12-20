@@ -9,20 +9,20 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/common"
-	"gitlab.arorms.cn/cacc/blog-go/internal/model"
-	"gitlab.arorms.cn/cacc/blog-go/internal/service"
+	"github.com/cacciat0re/blog-go/internal/common"
+	"github.com/cacciat0re/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/service"
 )
 
 // ArticleHandler is the admin JSON API. The public side serves HTML through the
 // view handlers, so these routes are the only JSON surface of the site.
 
 type ArticleHandler struct {
-	articles service.IArticleService
+	svc service.IArticleService
 }
 
-func NewArticleHandler(articles service.IArticleService) *ArticleHandler {
-	return &ArticleHandler{articles: articles}
+func NewArticleHandler(svc service.IArticleService) *ArticleHandler {
+	return &ArticleHandler{svc: svc}
 }
 
 func (h *ArticleHandler) RegisterRoutes(r chi.Router) {
@@ -46,7 +46,11 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 		size = common.DefaultArticleListLimit
 	}
 
-	summaries, total, err := h.articles.List(r.Context(), page, size, values.Get("keyword"), values.Get("status"))
+	result, err := h.svc.List(r.Context(), model.ArticleQueryRequest{
+		Key:         values.Get("keyword"),
+		Status:      values.Get("status"),
+		PageRequest: model.PageRequest{Page: page, Size: size},
+	})
 	if err != nil {
 		log.Printf("list articles: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -55,8 +59,8 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(map[string]any{
-		"content": summaries,
-		"total":   total,
+		"content": result.Content,
+		"total":   result.Total,
 		"page":    page,
 		"size":    size,
 	}); err != nil {
@@ -66,13 +70,13 @@ func (h *ArticleHandler) List(w http.ResponseWriter, r *http.Request) {
 
 // Create creates an article from a JSON body.
 func (h *ArticleHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req model.ArticleUpsertReq
+	var req model.ArticleUpsertRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
-	article, err := h.articles.Create(r.Context(), &req)
+	article, err := h.svc.Create(r.Context(), &req)
 	if err != nil {
 		log.Printf("create article: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -94,13 +98,13 @@ func (h *ArticleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req model.ArticleUpsertReq
+	var req model.ArticleUpsertRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
-	article, err := h.articles.Update(r.Context(), id, &req)
+	article, err := h.svc.Update(r.Context(), id, &req)
 	if err != nil {
 		if errors.Is(err, service.ErrArticleNotFound) {
 			http.Error(w, "article not found", http.StatusNotFound)
@@ -125,7 +129,7 @@ func (h *ArticleHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	article, err := h.articles.GetByID(r.Context(), id)
+	article, err := h.svc.GetByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, service.ErrArticleNotFound) {
 			http.Error(w, "article not found", http.StatusNotFound)
@@ -150,7 +154,7 @@ func (h *ArticleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.articles.Delete(r.Context(), id); err != nil {
+	if err := h.svc.Delete(r.Context(), id); err != nil {
 		if errors.Is(err, service.ErrArticleNotFound) {
 			http.Error(w, "article not found", http.StatusNotFound)
 			return

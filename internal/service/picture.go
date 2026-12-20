@@ -12,11 +12,11 @@ import (
 	"github.com/google/uuid"
 	_ "golang.org/x/image/webp"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/auth"
-	"gitlab.arorms.cn/cacc/blog-go/internal/config"
-	"gitlab.arorms.cn/cacc/blog-go/internal/model"
-	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
-	"gitlab.arorms.cn/cacc/blog-go/internal/storage"
+	"github.com/cacciat0re/blog-go/internal/auth"
+	"github.com/cacciat0re/blog-go/internal/config"
+	"github.com/cacciat0re/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/repository"
+	"github.com/cacciat0re/blog-go/internal/storage"
 )
 
 const (

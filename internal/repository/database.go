@@ -3,7 +3,7 @@ package repository
 import (
 	"fmt"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/config"
+	"github.com/cacciat0re/blog-go/internal/config"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )

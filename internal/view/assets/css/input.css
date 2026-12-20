@@ -156,6 +156,10 @@
     @apply border-l-2 border-signal pl-4;
   }
 
+  .prose hr {
+    @apply border-rule;
+  }
+
   .prose code {
     @apply bg-ink/6 px-1 py-0.5 text-[0.875em];
   }

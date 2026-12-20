@@ -18,9 +18,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/common"
-	"gitlab.arorms.cn/cacc/blog-go/internal/service"
-	"gitlab.arorms.cn/cacc/blog-go/internal/view"
+	"github.com/cacciat0re/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/service"
+	"github.com/cacciat0re/blog-go/internal/view"
 )
 
 const (
@@ -30,13 +30,13 @@ const (
 )
 
 type ViewHandler struct {
-	articles   service.IArticleService
-	categories service.ICategoryService
-	pictures   service.IPictureService
+	articleSvc  service.IArticleService
+	categorySvc service.ICategoryService
+	pictureSvc  service.IPictureService
 }
 
-func NewViewHandler(articles service.IArticleService, categories service.ICategoryService, pictures service.IPictureService) *ViewHandler {
-	return &ViewHandler{articles: articles, categories: categories, pictures: pictures}
+func NewViewHandler(articleSvc service.IArticleService, categorySvc service.ICategoryService, pictureSvc service.IPictureService) *ViewHandler {
+	return &ViewHandler{articleSvc: articleSvc, categorySvc: categorySvc, pictureSvc: pictureSvc}
 }
 
 func (h *ViewHandler) RegisterRoutes(r chi.Router) {
@@ -48,7 +48,10 @@ func (h *ViewHandler) RegisterRoutes(r chi.Router) {
 }
 
 func (h *ViewHandler) HomeView(w http.ResponseWriter, r *http.Request) {
-	result, err := h.articles.GetAllPublished(r.Context(), common.ArticleListRequest{Limit: homeLatest})
+	result, err := h.articleSvc.List(r.Context(), model.ArticleQueryRequest{
+		Status:      model.ArticleStatusPublished,
+		PageRequest: model.PageRequest{Page: 1, Size: homeLatest},
+	})
 	if err != nil {
 		log.Printf("home: %v", err)
 		h.errorView(w, http.StatusInternalServerError)
@@ -94,12 +97,12 @@ func (h *ViewHandler) ArticleListView(w http.ResponseWriter, r *http.Request) {
 		page = 1
 	}
 
-	result, err := h.articles.GetAllPublished(r.Context(), common.ArticleListRequest{
-		Key:      key,
-		Category: category,
-		Tag:      tag,
-		Limit:    articleListLimit,
-		Offset:   (page - 1) * articleListLimit,
+	result, err := h.articleSvc.List(r.Context(), model.ArticleQueryRequest{
+		Key:         key,
+		Category:    category,
+		Tag:         tag,
+		Status:      model.ArticleStatusPublished,
+		PageRequest: model.PageRequest{Page: page, Size: articleListLimit},
 	})
 	if err != nil {
 		log.Printf("articles: %v", err)
@@ -113,7 +116,7 @@ func (h *ViewHandler) ArticleListView(w http.ResponseWriter, r *http.Request) {
 		"Href":   listURL(1, key, "", tag),
 		"Active": category == "",
 	}}
-	if categories, err := h.categories.List(r.Context()); err != nil {
+	if categories, err := h.categorySvc.List(r.Context()); err != nil {
 		log.Printf("articles: categories: %v", err)
 	} else {
 		for _, c := range categories {
@@ -213,7 +216,7 @@ func (h *ViewHandler) ArticleListView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ViewHandler) ArticleDetailView(w http.ResponseWriter, r *http.Request) {
-	detail, err := h.articles.GetPublishedDetail(r.Context(), chi.URLParam(r, "slug"))
+	detail, err := h.articleSvc.GetBySlug(r.Context(), chi.URLParam(r, "slug"))
 	if err != nil {
 		if errors.Is(err, service.ErrArticleNotFound) {
 			h.errorView(w, http.StatusNotFound)
@@ -259,7 +262,7 @@ func (h *ViewHandler) GalleryView(w http.ResponseWriter, r *http.Request) {
 		page = 1
 	}
 
-	result, err := h.pictures.GetGallery(r.Context(), galleryLimit, (page-1)*galleryLimit)
+	result, err := h.pictureSvc.GetGallery(r.Context(), galleryLimit, (page-1)*galleryLimit)
 	if err != nil {
 		log.Printf("gallery: %v", err)
 		h.errorView(w, http.StatusInternalServerError)

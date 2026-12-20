@@ -7,7 +7,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/config"
+	"github.com/cacciat0re/blog-go/internal/config"
 )
 
 type ObjectStorage interface {

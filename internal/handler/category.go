@@ -11,19 +11,19 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/model"
-	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
-	"gitlab.arorms.cn/cacc/blog-go/internal/service"
+	"github.com/cacciat0re/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/repository"
+	"github.com/cacciat0re/blog-go/internal/service"
 )
 
 // CategoryHandler is the category JSON API, mounted on the OIDC-protected group.
 
 type CategoryHandler struct {
-	categories service.ICategoryService
+	svc service.ICategoryService
 }
 
-func NewCategoryHandler(categories service.ICategoryService) *CategoryHandler {
-	return &CategoryHandler{categories: categories}
+func NewCategoryHandler(svc service.ICategoryService) *CategoryHandler {
+	return &CategoryHandler{svc: svc}
 }
 
 func (h *CategoryHandler) RegisterRoutes(r chi.Router) {
@@ -36,7 +36,7 @@ func (h *CategoryHandler) RegisterRoutes(r chi.Router) {
 
 // List is the flat category list; the set is small so there is no pagination.
 func (h *CategoryHandler) List(w http.ResponseWriter, r *http.Request) {
-	items, err := h.categories.List(r.Context())
+	items, err := h.svc.List(r.Context())
 	if err != nil {
 		log.Printf("list categories: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -63,7 +63,7 @@ func (h *CategoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	category, err := h.categories.Create(r.Context(), &req)
+	category, err := h.svc.Create(r.Context(), &req)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) {
@@ -96,7 +96,7 @@ func (h *CategoryHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	category, err := h.categories.GetByID(r.Context(), id)
+	category, err := h.svc.GetByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			http.Error(w, "category not found", http.StatusNotFound)
@@ -137,7 +137,7 @@ func (h *CategoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	category, err := h.categories.Update(r.Context(), id, &req)
+	category, err := h.svc.Update(r.Context(), id, &req)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			http.Error(w, "category not found", http.StatusNotFound)
@@ -174,7 +174,7 @@ func (h *CategoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.categories.Delete(r.Context(), id); err != nil {
+	if err := h.svc.Delete(r.Context(), id); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			http.Error(w, "category not found", http.StatusNotFound)
 			return

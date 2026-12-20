@@ -6,22 +6,21 @@ import (
 	"fmt"
 	"strings"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/auth"
-	"gitlab.arorms.cn/cacc/blog-go/internal/common"
-	"gitlab.arorms.cn/cacc/blog-go/internal/model"
-	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
+	"github.com/cacciat0re/blog-go/internal/auth"
+	"github.com/cacciat0re/blog-go/internal/common"
+	"github.com/cacciat0re/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/repository"
 )
 
 var ErrArticleNotFound = errors.New("article not found")
 
 type IArticleService interface {
-	List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error)
-	Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error)
-	Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error)
+	List(ctx context.Context, query model.ArticleQueryRequest) (model.PageResponse[model.ArticleSummary], error)
+	Create(ctx context.Context, article *model.ArticleUpsertRequest) (model.Article, error)
+	Update(ctx context.Context, id int64, article *model.ArticleUpsertRequest) (model.Article, error)
 	Delete(ctx context.Context, id int64) error
 	GetByID(ctx context.Context, id int64) (model.Article, error)
-	GetAllPublished(ctx context.Context, query common.ArticleListRequest) (model.PageResponse[common.ArticleListItemResponse], error)
-	GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
+	GetBySlug(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
 
 type ArticleService struct {
@@ -32,17 +31,37 @@ func NewArticleService(repo repository.IArticleRepository) IArticleService {
 	return &ArticleService{repository: repo}
 }
 
-func (s *ArticleService) List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error) {
-	if page < 1 {
-		page = 1
+func (s *ArticleService) List(ctx context.Context, query model.ArticleQueryRequest) (model.PageResponse[model.ArticleSummary], error) {
+	if query.Page < 1 {
+		query.Page = 1
 	}
-	if size <= 0 {
-		size = 20
+	if query.Size <= 0 {
+		query.Size = common.DefaultArticleListLimit
 	}
-	return s.repository.List(ctx, page, size, keyword, status)
+	offset := (query.Page - 1) * query.Size
+
+	items, total, err := s.repository.List(ctx, query)
+	if err != nil {
+		return model.PageResponse[model.ArticleSummary]{}, fmt.Errorf("list articles: %w", err)
+	}
+	for i := range items {
+		if items[i].Category != nil && items[i].Category.Name == "" {
+			items[i].Category.Name = items[i].Category.Slug
+		}
+	}
+
+	totalPages := int((total + int64(query.Size) - 1) / int64(query.Size))
+	return model.PageResponse[model.ArticleSummary]{
+		Content:    items,
+		Total:      total,
+		Limit:      query.Size,
+		Offset:     offset,
+		TotalPages: totalPages,
+		HasNext:    int64(offset+len(items)) < total,
+	}, nil
 }
 
-func (s *ArticleService) Create(ctx context.Context, article *model.ArticleUpsertReq) (model.Article, error) {
+func (s *ArticleService) Create(ctx context.Context, article *model.ArticleUpsertRequest) (model.Article, error) {
 	article.Status = strings.ToUpper(strings.TrimSpace(article.Status))
 	if article.Status == "" {
 		article.Status = model.ArticleStatusDraft
@@ -56,7 +75,7 @@ func (s *ArticleService) Create(ctx context.Context, article *model.ArticleUpser
 	return created, nil
 }
 
-func (s *ArticleService) Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error) {
+func (s *ArticleService) Update(ctx context.Context, id int64, article *model.ArticleUpsertRequest) (model.Article, error) {
 	article.Status = strings.ToUpper(strings.TrimSpace(article.Status))
 	if article.Status == "" {
 		article.Status = model.ArticleStatusDraft
@@ -94,8 +113,8 @@ func (s *ArticleService) GetByID(ctx context.Context, id int64) (model.Article, 
 	return article, nil
 }
 
-func (s *ArticleService) GetPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {
-	response, err := s.repository.FindPublishedDetail(ctx, slug)
+func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {
+	response, err := s.repository.FindBySlug(ctx, slug)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return common.ArticleDetailResponse{}, ErrArticleNotFound
@@ -106,31 +125,6 @@ func (s *ArticleService) GetPublishedDetail(ctx context.Context, slug string) (c
 		response.Category.Name = response.Category.Slug
 	}
 	return response, nil
-}
-
-func (s *ArticleService) GetAllPublished(ctx context.Context, query common.ArticleListRequest) (model.PageResponse[common.ArticleListItemResponse], error) {
-	//query = normalizeArticleListRequest(query)
-
-	items, total, err := s.repository.FindPublished(ctx, query)
-	if err != nil {
-		return model.PageResponse[common.ArticleListItemResponse]{}, fmt.Errorf("list published articles: %w", err)
-	}
-	for i := range items {
-		if items[i].Category != nil && items[i].Category.Name == "" {
-			items[i].Category.Name = items[i].Category.Slug
-		}
-	}
-
-	totalPages := int((total + int64(query.Limit) - 1) / int64(query.Limit))
-
-	return model.PageResponse[common.ArticleListItemResponse]{
-		Content:    items,
-		Total:      total,
-		Limit:      query.Limit,
-		Offset:     query.Offset,
-		TotalPages: totalPages,
-		HasNext:    int64(query.Offset+len(items)) < total,
-	}, nil
 }
 
 //func (s *ArticleService) GetLatest(ctx context.Context, num int)

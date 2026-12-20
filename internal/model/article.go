@@ -5,6 +5,8 @@ import (
 	"uuid"
 
 	"github.com/lib/pq"
+
+	"github.com/cacciat0re/blog-go/internal/common"
 )
 
 const (
@@ -32,17 +34,18 @@ type Article struct {
 }
 
 type ArticleSummary struct {
-	ID        int64          `json:"id"`
-	Slug      string         `json:"slug"`
-	Title     string         `json:"title"`
-	Summary   string         `json:"summary"`
-	Status    string         `json:"status"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	Category  *Category      `json:"category,omitempty" gorm:"-"`
-	Tags      pq.StringArray `json:"tags" gorm:"type:text[]"`
+	ID        int64                    `json:"id"`
+	Slug      string                   `json:"slug"`
+	Title     string                   `json:"title"`
+	Summary   string                   `json:"summary"`
+	Status    string                   `json:"status"`
+	CreatedAt time.Time                `json:"created_at"`
+	UpdatedAt time.Time                `json:"updated_at"`
+	Category  *common.CategoryResponse `json:"category,omitempty"`
+	Tags      []string                 `json:"tags"`
 }
 
-type ArticleUpsertReq struct {
+type ArticleUpsertRequest struct {
 	Slug            string   `json:"slug"`
 	Title           string   `json:"title"`
 	Summary         string   `json:"summary"`
@@ -51,4 +54,13 @@ type ArticleUpsertReq struct {
 	Status          string   `json:"status"`
 	CategoryID      *int64   `json:"category_id,omitempty"`
 	Tags            []string `json:"tags"`
+}
+
+type ArticleQueryRequest struct {
+	Key        string `json:"key"`
+	Category   string `json:"category"`
+	Tag        string `json:"tag"`
+	CategoryID *int64 `json:"category_id,omitempty"`
+	Status     string `json:"status"`
+	PageRequest
 }

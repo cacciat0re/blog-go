@@ -11,36 +11,12 @@ const (
 	MaxArticleListLimit     = 50
 )
 
-// ArticleListRequest is the query for the public article list, filled from
-// URL query parameters.
-type ArticleListRequest struct {
-	Key        string `json:"key"`
-	Category   string `json:"category"`
-	Tag        string `json:"tag"`
-	CategoryID *int64 `json:"category_id,omitempty"`
-	Limit      int    `json:"limit"`
-	Offset     int    `json:"offset"`
-}
-
 // CategoryResponse is a single category.
 type CategoryResponse struct {
 	ID       int64  `json:"id"`
 	Slug     string `json:"slug"`
 	Name     string `json:"name"`
 	ParentID *int64 `json:"parent_id,omitempty"`
-}
-
-// ArticleListItemResponse is one row in the article list.
-type ArticleListItemResponse struct {
-	ID        int64             `json:"id"`
-	Slug      string            `json:"slug"`
-	Title     string            `json:"title"`
-	Summary   string            `json:"summary"`
-	Status    string            `json:"status"`
-	CreatedAt time.Time         `json:"created_at"`
-	UpdatedAt time.Time         `json:"updated_at"`
-	Category  *CategoryResponse `json:"category,omitempty"`
-	Tags      []string         `json:"tags"`
 }
 
 // ArticleDetailResponse is the public detail of a single article.
@@ -54,5 +30,5 @@ type ArticleDetailResponse struct {
 	CreatedAt time.Time         `json:"created_at"`
 	UpdatedAt time.Time         `json:"updated_at"`
 	Category  *CategoryResponse `json:"category,omitempty"`
-	Tags      []string         `json:"tags"`
+	Tags      []string          `json:"tags"`
 }

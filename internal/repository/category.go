@@ -6,8 +6,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/common"
-	"gitlab.arorms.cn/cacc/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/common"
+	"github.com/cacciat0re/blog-go/internal/model"
 )
 
 type ICategoryRepository interface {

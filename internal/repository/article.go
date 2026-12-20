@@ -11,20 +11,19 @@ import (
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
-	"gitlab.arorms.cn/cacc/blog-go/internal/common"
-	"gitlab.arorms.cn/cacc/blog-go/internal/model"
+	"github.com/cacciat0re/blog-go/internal/common"
+	"github.com/cacciat0re/blog-go/internal/model"
 )
 
 var ErrNotFound = errors.New("record not found")
 
 type IArticleRepository interface {
-	List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error)
-	Create(ctx context.Context, article *model.ArticleUpsertReq, authorID uuid.UUID) (model.Article, error)
-	Update(ctx context.Context, id int64, article *model.ArticleUpsertReq) (model.Article, error)
+	List(ctx context.Context, query model.ArticleQueryRequest) ([]model.ArticleSummary, int64, error)
+	Create(ctx context.Context, article *model.ArticleUpsertRequest, authorID uuid.UUID) (model.Article, error)
+	Update(ctx context.Context, id int64, article *model.ArticleUpsertRequest) (model.Article, error)
 	Delete(ctx context.Context, id int64) error
 	FindByID(ctx context.Context, id int64) (model.Article, error)
-	FindPublished(ctx context.Context, query common.ArticleListRequest) ([]common.ArticleListItemResponse, int64, error)
-	FindPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
+	FindBySlug(ctx context.Context, slug string) (common.ArticleDetailResponse, error)
 }
 
 type ArticleRepository struct {
@@ -37,40 +36,88 @@ func NewArticleRepository(db *gorm.DB) *ArticleRepository {
 	return &ArticleRepository{db: db}
 }
 
-// listQuery builds the shared FROM/WHERE conditions of the admin list. Count
-// and Scan each call it once: the same statement must not be reused because
-// Count rewrites it.
-func (r *ArticleRepository) listQuery(ctx context.Context, keyword, status string) *gorm.DB {
-	db := r.db.WithContext(ctx).Model(&model.Article{}).Table("articles")
-	if keyword != "" {
-		pattern := "%" + escapeLike(keyword) + "%"
-		db = db.Where("title ILIKE ? OR markdown_content ILIKE ? OR summary ILIKE ?", pattern, pattern, pattern)
-	}
-	if status != "" {
-		db = db.Where("status = ?", status)
-	}
-	return db
-}
+func (r *ArticleRepository) List(ctx context.Context, query model.ArticleQueryRequest) ([]model.ArticleSummary, int64, error) {
+	db := r.db.WithContext(ctx).
+		Model(&model.Article{}).
+		Table("articles").
+		Joins("LEFT JOIN categories AS c ON c.id = articles.category_id")
 
-func (r *ArticleRepository) List(ctx context.Context, page, size int, keyword, status string) ([]model.ArticleSummary, int64, error) {
+	if query.Key != "" {
+		pattern := "%" + escapeLike(query.Key) + "%"
+		db = db.Where(`(articles.title ILIKE ? ESCAPE '\' OR articles.summary ILIKE ? ESCAPE '\' OR articles.markdown_content ILIKE ? ESCAPE '\')`,
+			pattern, pattern, pattern)
+	}
+	if query.Status != "" {
+		db = db.Where("articles.status = ?", query.Status)
+	}
+	if query.Category != "" {
+		db = db.Where("c.slug = ?", query.Category)
+	}
+	if query.CategoryID != nil {
+		db = db.Where("articles.category_id = ?", *query.CategoryID)
+	}
+	if query.Tag != "" {
+		db = db.Where("? = ANY(articles.tags)", query.Tag)
+	}
+
 	var total int64
-	if err := r.listQuery(ctx, keyword, status).Count(&total).Error; err != nil {
+	if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	var summaries []model.ArticleSummary
-	if err := r.listQuery(ctx, keyword, status).
-		Order("updated_at desc").
-		Offset((page - 1) * size).
-		Limit(size).
-		Scan(&summaries).Error; err != nil {
+	var rows []articleListRow
+	err := db.Session(&gorm.Session{}).
+		Select(`articles.id,
+			articles.slug,
+			articles.title,
+			articles.summary,
+			articles.status,
+			articles.tags,
+			articles.created_at,
+			articles.updated_at,
+			c.id AS category_id,
+			c.slug AS category_slug,
+			c.name AS category_name,
+			c.parent_id AS category_parent_id`).
+		Order("articles.created_at DESC").
+		Offset((query.Page - 1) * query.Size).
+		Limit(query.Size).
+		Scan(&rows).Error
+	if err != nil {
 		return nil, 0, err
 	}
 
-	return summaries, total, nil
+	items := make([]model.ArticleSummary, 0, len(rows))
+	for _, row := range rows {
+		item := model.ArticleSummary{
+			ID:        row.ID,
+			Slug:      row.Slug,
+			Title:     row.Title,
+			Summary:   row.Summary,
+			Status:    row.Status,
+			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
+			Tags:      row.Tags,
+		}
+		if item.Tags == nil {
+			item.Tags = []string{}
+		}
+		if row.CategoryID != nil {
+			category := &common.CategoryResponse{ParentID: row.CategoryParentID}
+			if row.CategorySlug != nil {
+				category.Slug = *row.CategorySlug
+			}
+			if row.CategoryName != nil {
+				category.Name = *row.CategoryName
+			}
+			item.Category = category
+		}
+		items = append(items, item)
+	}
+	return items, total, nil
 }
 
-func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsertReq, authorID uuid.UUID) (model.Article, error) {
+func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsertRequest, authorID uuid.UUID) (model.Article, error) {
 	article := model.Article{
 		Slug:            req.Slug,
 		Status:          req.Status,
@@ -88,8 +135,7 @@ func (r *ArticleRepository) Create(ctx context.Context, req *model.ArticleUpsert
 	return article, nil
 }
 
-
-func (r *ArticleRepository) Update(ctx context.Context, id int64, req *model.ArticleUpsertReq) (model.Article, error) {
+func (r *ArticleRepository) Update(ctx context.Context, id int64, req *model.ArticleUpsertRequest) (model.Article, error) {
 	var article model.Article
 	err := r.db.WithContext(ctx).Where("id = ?", id).First(&article).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -154,9 +200,9 @@ type articleDetailRow struct {
 	CategoryParentID *int64
 }
 
-// FindPublishedDetail loads one published article with the facets the public
-// detail page shows.
-func (r *ArticleRepository) FindPublishedDetail(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {
+// FindBySlug loads one published article with the facets the public detail
+// page shows.
+func (r *ArticleRepository) FindBySlug(ctx context.Context, slug string) (common.ArticleDetailResponse, error) {
 	var row articleDetailRow
 	result := r.db.WithContext(ctx).
 		Table("articles").
@@ -223,90 +269,6 @@ type articleListRow struct {
 	CategorySlug     *string
 	CategoryName     *string
 	CategoryParentID *int64
-}
-
-// publishedArticlesQuery builds the shared FROM/WHERE conditions. It must not
-// carry Select/Order/Limit/Offset because Count reuses it.
-func (r *ArticleRepository) publishedArticlesQuery(ctx context.Context, query common.ArticleListRequest) *gorm.DB {
-	db := r.db.WithContext(ctx).
-		Model(&model.Article{}).
-		Joins("LEFT JOIN categories AS c ON c.id = articles.category_id").
-		Where("articles.status = ?", model.ArticleStatusPublished)
-
-	if query.Key != "" {
-		pattern := "%" + escapeLike(query.Key) + "%"
-		db = db.Where(`(articles.title ILIKE ? ESCAPE '\' OR articles.summary ILIKE ? ESCAPE '\' OR articles.markdown_content ILIKE ? ESCAPE '\')`,
-			pattern, pattern, pattern)
-	}
-	if query.Category != "" {
-		db = db.Where("c.slug = ?", query.Category)
-	}
-	if query.CategoryID != nil {
-		db = db.Where("articles.category_id = ?", *query.CategoryID)
-	}
-	if query.Tag != "" {
-		db = db.Where("? = ANY(articles.tags)", query.Tag)
-	}
-	return db
-}
-
-func (r *ArticleRepository) FindPublished(ctx context.Context, query common.ArticleListRequest) ([]common.ArticleListItemResponse, int64, error) {
-	var total int64
-	if err := r.publishedArticlesQuery(ctx, query).Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	var rows []articleListRow
-	err := r.publishedArticlesQuery(ctx, query).
-		Select(`articles.id,
-			articles.slug,
-			articles.title,
-			articles.summary,
-			articles.status,
-			articles.tags,
-			articles.created_at,
-			articles.updated_at,
-			c.id AS category_id,
-			c.slug AS category_slug,
-			c.name AS category_name,
-			c.parent_id AS category_parent_id`).
-		Order("articles.created_at DESC NULLS LAST").
-		Order("articles.id DESC").
-		Offset(query.Offset).
-		Limit(query.Limit).
-		Scan(&rows).Error
-	if err != nil {
-		return nil, 0, err
-	}
-
-	items := make([]common.ArticleListItemResponse, 0, len(rows))
-	for _, row := range rows {
-		item := common.ArticleListItemResponse{
-			ID:        row.ID,
-			Slug:      row.Slug,
-			Title:     row.Title,
-			Summary:   row.Summary,
-			Status:    row.Status,
-			CreatedAt: row.CreatedAt,
-			UpdatedAt: row.UpdatedAt,
-			Tags:      row.Tags,
-		}
-		if item.Tags == nil {
-			item.Tags = []string{}
-		}
-		if row.CategoryID != nil {
-			category := &common.CategoryResponse{ParentID: row.CategoryParentID}
-			if row.CategorySlug != nil {
-				category.Slug = *row.CategorySlug
-			}
-			if row.CategoryName != nil {
-				category.Name = *row.CategoryName
-			}
-			item.Category = category
-		}
-		items = append(items, item)
-	}
-	return items, total, nil
 }
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)

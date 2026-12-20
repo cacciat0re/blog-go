@@ -11,13 +11,13 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
-	"gitlab.arorms.cn/cacc/blog-go/internal/auth"
-	"gitlab.arorms.cn/cacc/blog-go/internal/config"
-	"gitlab.arorms.cn/cacc/blog-go/internal/handler"
-	"gitlab.arorms.cn/cacc/blog-go/internal/repository"
-	"gitlab.arorms.cn/cacc/blog-go/internal/service"
-	"gitlab.arorms.cn/cacc/blog-go/internal/storage"
-	"gitlab.arorms.cn/cacc/blog-go/internal/view"
+	"github.com/cacciat0re/blog-go/internal/auth"
+	"github.com/cacciat0re/blog-go/internal/config"
+	"github.com/cacciat0re/blog-go/internal/handler"
+	"github.com/cacciat0re/blog-go/internal/repository"
+	"github.com/cacciat0re/blog-go/internal/service"
+	"github.com/cacciat0re/blog-go/internal/storage"
+	"github.com/cacciat0re/blog-go/internal/view"
 )
 
 func main() {
