@@ -23,6 +23,21 @@ GET {{baseUrl}}/api/statistics/country-traffic?timeRange=2
 Accept: application/json
 Authorization: Bearer {{accessToken}}
 
+### Date traffic
+GET {{baseUrl}}/api/statistics/date-traffic?from=2026-12-13&to=2026-12-19
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Date traffic with invalid from (expect 400)
+GET {{baseUrl}}/api/statistics/date-traffic?from=2026-12-13&to=bad
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+### Date traffic with from after to (expect 400)
+GET {{baseUrl}}/api/statistics/date-traffic?from=2026-12-19&to=2026-12-13
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
 ### Without token (expect 401)
 GET {{baseUrl}}/api/statistics/country-traffic?timeRange=1
 Accept: application/json

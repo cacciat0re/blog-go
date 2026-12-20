@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -20,6 +21,7 @@ func NewStatisticsHandler(svc service.ICloudflareStatisticsService) *StatisticsH
 
 func (h *StatisticsHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/api/statistics/country-traffic", h.CountryTraffic)
+	r.Get("/api/statistics/date-traffic", h.DateTraffic)
 }
 
 // CountryTraffic returns summed visits per country for the trailing timeRange
@@ -48,5 +50,35 @@ func (h *StatisticsHandler) CountryTraffic(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(traffic); err != nil {
 		log.Printf("encode country traffic: %v", err)
+	}
+}
+
+// DateTraffic returns summed visits per day between from and to inclusive.
+func (h *StatisticsHandler) DateTraffic(w http.ResponseWriter, r *http.Request) {
+	from, err := time.Parse(time.DateOnly, r.URL.Query().Get("from"))
+	if err != nil {
+		http.Error(w, "from must be yyyy-mm-dd", http.StatusBadRequest)
+		return
+	}
+	to, err := time.Parse(time.DateOnly, r.URL.Query().Get("to"))
+	if err != nil {
+		http.Error(w, "to must be yyyy-mm-dd", http.StatusBadRequest)
+		return
+	}
+	if from.After(to) {
+		http.Error(w, "from must not be after to", http.StatusBadRequest)
+		return
+	}
+
+	traffic, err := h.svc.DateTraffic(r.Context(), from, to)
+	if err != nil {
+		log.Printf("get date traffic: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(traffic); err != nil {
+		log.Printf("encode date traffic: %v", err)
 	}
 }

@@ -38,6 +38,7 @@ const cloudflareStatisticsQuery = `query GetStats($zoneTag: String!, $start: Str
 type ICloudflareStatisticsService interface {
 	Sync(ctx context.Context, date time.Time) error
 	CountryTraffic(ctx context.Context, timeRange int) (map[string]int64, error)
+	DateTraffic(ctx context.Context, from, to time.Time) (map[string]int64, error)
 }
 
 type CloudflareStatisticsService struct {
@@ -186,6 +187,14 @@ func (s *CloudflareStatisticsService) CountryTraffic(ctx context.Context, timeRa
 	traffic, err := s.repository.SumVisitsByCountry(ctx, since)
 	if err != nil {
 		return nil, fmt.Errorf("sum cloudflare country traffic: %w", err)
+	}
+	return traffic, nil
+}
+
+func (s *CloudflareStatisticsService) DateTraffic(ctx context.Context, from, to time.Time) (map[string]int64, error) {
+	traffic, err := s.repository.SumVisitsByDate(ctx, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("sum cloudflare date traffic: %w", err)
 	}
 	return traffic, nil
 }
