@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/cacciat0re/blog-go/internal/auth"
 	"github.com/cacciat0re/blog-go/internal/config"
@@ -53,7 +54,7 @@ func main() {
 	pictureService := service.NewPictureService(repository.NewPictureRepository(db), store, cfg.MinIO)
 	cloudflareStatisticsService := service.NewCloudflareStatisticsService(repository.NewCloudflareTrafficRepository(db), cfg.Cloudflare)
 
-	viewHandler := handler.NewViewHandler(articleService, categoryService, pictureService)
+	viewHandler := handler.NewViewHandler(articleService, categoryService, pictureService, cloudflareStatisticsService)
 	articleHandler := handler.NewArticleHandler(articleService)
 	pictureHandler := handler.NewPictureHandler(pictureService)
 	categoryHandler := handler.NewCategoryHandler(categoryService)
@@ -84,8 +85,16 @@ func main() {
 	// Site-wide 404 renders the error page.
 	router.NotFound(viewHandler.NotFound)
 
-	// Embedded stylesheet, fonts and images.
-	router.Handle("/assets/*", http.StripPrefix("/assets/", http.FileServerFS(view.Assets())))
+	// Embedded stylesheet, fonts, images, scripts and map geometry. Map paths
+	// almost never change, so let browsers keep them across visits; CSS/JS stay
+	// uncached because their filenames are not fingerprinted.
+	assets := http.StripPrefix("/assets/", http.FileServerFS(view.Assets()))
+	router.Handle("/assets/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/assets/map/") {
+			w.Header().Set("Cache-Control", "public, max-age=604800")
+		}
+		assets.ServeHTTP(w, r)
+	}))
 
 	go scheduler.RunCloudflareStatistics(cloudflareStatisticsService)
 

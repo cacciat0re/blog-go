@@ -7,6 +7,7 @@ package handler
 // wrapping helpers.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -30,13 +31,14 @@ const (
 )
 
 type ViewHandler struct {
-	articleSvc  service.IArticleService
-	categorySvc service.ICategoryService
-	pictureSvc  service.IPictureService
+	articleSvc    service.IArticleService
+	categorySvc   service.ICategoryService
+	pictureSvc    service.IPictureService
+	statisticsSvc service.ICloudflareStatisticsService
 }
 
-func NewViewHandler(articleSvc service.IArticleService, categorySvc service.ICategoryService, pictureSvc service.IPictureService) *ViewHandler {
-	return &ViewHandler{articleSvc: articleSvc, categorySvc: categorySvc, pictureSvc: pictureSvc}
+func NewViewHandler(articleSvc service.IArticleService, categorySvc service.ICategoryService, pictureSvc service.IPictureService, statisticsSvc service.ICloudflareStatisticsService) *ViewHandler {
+	return &ViewHandler{articleSvc: articleSvc, categorySvc: categorySvc, pictureSvc: pictureSvc, statisticsSvc: statisticsSvc}
 }
 
 func (h *ViewHandler) RegisterRoutes(r chi.Router) {
@@ -74,7 +76,18 @@ func (h *ViewHandler) HomeView(w http.ResponseWriter, r *http.Request) {
 		cards = append(cards, card)
 	}
 
-	if err := view.Execute(w, view.HomeView, map[string]any{"Articles": cards}); err != nil {
+	data := map[string]any{"Articles": cards}
+
+	traffic, err := h.statisticsSvc.CountryTraffic(r.Context(), 30)
+	if err != nil {
+		log.Printf("home: country traffic: %v", err)
+	} else if trafficJSON, err := json.Marshal(traffic); err != nil {
+		log.Printf("home: country traffic json: %v", err)
+	} else {
+		data["CountryTrafficJSON"] = template.JS(trafficJSON)
+	}
+
+	if err := view.Execute(w, view.HomeView, data); err != nil {
 		log.Printf("home: render: %v", err)
 		h.errorView(w, http.StatusInternalServerError)
 	}

@@ -1,3 +1,11 @@
+2.0.10 add traffic map to home page
+
+1. inject 30-day country traffic into home view model
+2. add lazy-loaded country traffic map to home page
+3. cache map geometry and reduce home first paint work
+
+2.0.9 add get traffic by date api
+
 2.0.8 add cloudflare statistics
 
 1. add cloudflare traffic entity and migration

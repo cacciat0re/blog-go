@@ -35,6 +35,28 @@
         {{template "empty" "暂无文章。"}}
         {{end}}
     </section>
+
+    <section class="mx-auto mt-16 w-full max-w-6xl px-6 md:mt-20 md:px-12">
+        <div class="flex items-baseline justify-between gap-4 border-b border-rule pb-4">
+            <h2 class="text-h2">访问分布</h2>
+            <span class="font-mono text-meta uppercase tracking-wider text-ink-faint">最近 30 天</span>
+        </div>
+
+        <figure class="mt-8">
+            <div class="traffic-map relative aspect-[2/1] w-full border border-rule" data-traffic-map>
+                <p class="absolute inset-0 flex items-center justify-center text-meta text-ink-faint">访问分布地图</p>
+            </div>
+            <figcaption class="flex min-h-10 flex-wrap items-baseline justify-between gap-2 border-x border-b border-rule px-3 py-2.5 font-mono text-meta text-ink-muted">
+                <span data-traffic-readout aria-live="polite">悬停国家查看访问量</span>
+                <span class="text-ink-faint" data-traffic-total>TOTAL —</span>
+            </figcaption>
+        </figure>
+
+        {{if .CountryTrafficJSON}}
+        <script type="application/json" id="country-traffic-data">{{.CountryTrafficJSON}}</script>
+        <script src="/assets/js/traffic-map.js" defer></script>
+        {{end}}
+    </section>
 </main>
 
 {{template "footer"}}

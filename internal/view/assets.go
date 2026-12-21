@@ -11,12 +11,12 @@ import (
 // in this FS, hence the itemized list instead of embedding the whole tree.
 //
 //go:embed assets/css/index.css assets/css/katex
-//go:embed assets/img
+//go:embed assets/img assets/js assets/map
 var assetFiles embed.FS
 
 // Assets serves the static assets under the addresses the templates reference:
-// /assets/index.css, /assets/katex/…, /assets/img/…. Pair it with
-// http.StripPrefix("/assets/").
+// /assets/index.css, /assets/katex/…, /assets/img/…, /assets/js/…,
+// /assets/map/…. Pair it with http.StripPrefix("/assets/").
 //
 // On disk things are grouped by type (Tailwind source and output live
 // together); the URL space stays flatter and more stable:
@@ -24,6 +24,8 @@ var assetFiles embed.FS
 //	/assets/index.css   ← assets/css/index.css
 //	/assets/katex/…     ← assets/css/katex/…
 //	/assets/img/…       ← assets/img/…
+//	/assets/js/…        ← assets/js/…
+//	/assets/map/…       ← assets/map/…
 func Assets() fs.FS { return assetFS{files: assetFiles} }
 
 // assetFS maps the URL space back to the embedded paths. A lookup table
@@ -42,6 +44,10 @@ func (a assetFS) publish(name string) []string {
 	case strings.HasPrefix(name, "katex/"):
 		return []string{"assets/css/" + name}
 	case strings.HasPrefix(name, "img/"):
+		return []string{"assets/" + name}
+	case strings.HasPrefix(name, "js/"):
+		return []string{"assets/" + name}
+	case strings.HasPrefix(name, "map/"):
 		return []string{"assets/" + name}
 	}
 	return nil

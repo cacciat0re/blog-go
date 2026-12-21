@@ -244,6 +244,36 @@
   .prose td {
     @apply border border-rule p-2 text-left;
   }
+
+  /*
+    Country traffic map. The SVG paths are created by traffic-map.js, so Tailwind
+    cannot see their classes in the templates; the colours come straight from the
+    tokens and follow dark mode without a script.
+  */
+  .traffic-map svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .traffic-map path {
+    fill: var(--color-rule);
+    stroke: var(--color-paper);
+    stroke-width: 0.5;
+    vector-effect: non-scaling-stroke;
+    transition: fill 150ms ease, fill-opacity 150ms ease;
+  }
+
+  .traffic-map path[data-visited] {
+    fill: var(--color-ink);
+    fill-opacity: var(--level);
+    cursor: pointer;
+  }
+
+  .traffic-map path[data-visited]:hover {
+    fill: var(--color-signal);
+    fill-opacity: 1;
+  }
 }
 
 /* Print: the same information, no colour. Chrome is hidden with print:hidden
